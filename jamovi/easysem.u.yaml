@@ -134,7 +134,7 @@ children:
                           events:
                             change: './easysem.events::onChange_structuralModels'
                           template:
-                            type: VariableLabel
+                            type: TermLabel
           - type: Label
             label: Auto-Mediation & Indirect Effects
             children:
@@ -202,7 +202,7 @@ children:
                           height: smallest
                           ghostText: drag X
                           template:
-                            type: VariableLabel
+                            type: TermLabel
                         - type: Label
                           label: Outcome (Y)
                           margin: small
@@ -215,7 +215,7 @@ children:
                           height: smallest
                           ghostText: drag Y
                           template:
-                            type: VariableLabel
+                            type: TermLabel
                         - type: Label
                           label: Moderator (W)
                           margin: small
@@ -228,7 +228,7 @@ children:
                           height: smallest
                           ghostText: drag W
                           template:
-                            type: VariableLabel
+                            type: TermLabel
           - type: Label
             label: Moderation Options
             children:
@@ -294,7 +294,7 @@ children:
                           height: smallest
                           ghostText: drag X
                           template:
-                            type: VariableLabel
+                            type: TermLabel
                         - type: Label
                           label: Mediator(s) (M)
                           margin: small
@@ -307,7 +307,7 @@ children:
                           height: auto
                           ghostText: "drag M (1+)"
                           template:
-                            type: VariableLabel
+                            type: TermLabel
                         - type: Label
                           label: Outcome (Y)
                           margin: small
@@ -320,7 +320,7 @@ children:
                           height: smallest
                           ghostText: drag Y
                           template:
-                            type: VariableLabel
+                            type: TermLabel
           - type: Label
             label: Shortcut Options
             children:

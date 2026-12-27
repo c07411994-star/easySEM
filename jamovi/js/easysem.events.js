@@ -51,7 +51,7 @@ const events = {
 
     onUpdate_pathSupplier: function(ui) {
         let st = getModelState(ui, this);
-        refreshSupplier(ui && ui.pathSupplier, st.modelVars, this);
+        refreshTermSupplier(ui && ui.pathSupplier, st.modelVars, this);
     },
 
     onChange_pathSupplier: function() {
@@ -64,7 +64,7 @@ const events = {
 
     onUpdate_medSupplier: function(ui) {
         let st = getModelState(ui, this);
-        refreshSupplier(ui && ui.medSupplier, st.modelVars, this);
+        refreshTermSupplier(ui && ui.medSupplier, st.modelVars, this);
     },
 
     onMedAdded: function(ui) {
@@ -90,7 +90,7 @@ const events = {
 
     onUpdate_modSupplier: function(ui) {
         let st = getModelState(ui, this);
-        refreshSupplier(ui && ui.modSupplier, st.modVars, this);
+        refreshTermSupplier(ui && ui.modSupplier, st.modVars, this);
     },
 
     onModAdded: function(ui) {
@@ -247,12 +247,25 @@ const refreshSupplier = function(ctrl, values, context) {
     ctrl.setValue(U.valuesToItems(values || [], fmt));
 };
 
+// Suppliers that feed Terms options must hold real terms (['BO']), not bare strings ('BO').
+// TermLabel looks up each element of its value, so a bare string is searched letter by letter
+// ('B', 'O') and the name is shown struck through as if the variable were missing.
+const refreshTermSupplier = function(ctrl, values, context) {
+    const U = getUtils(context);
+    if (!ctrl || typeof ctrl.setValue !== 'function' || typeof U.valuesToItems !== 'function')
+        return;
+    const fmt = (typeof FormatDef !== 'undefined' && FormatDef && FormatDef.term)
+        ? FormatDef.term
+        : undefined;
+    ctrl.setValue(U.valuesToItems((values || []).map(v => [v]), fmt));
+};
+
 const ensureSupplierPopulated = function(ctrl, values, context) {
     if (!ctrl || typeof ctrl.value !== 'function') return;
     let cur = ctrl.value();
     if (!Array.isArray(cur) || cur.length === 0) {
         if (Array.isArray(values) && values.length > 0) {
-            refreshSupplier(ctrl, values, context);
+            refreshTermSupplier(ctrl, values, context);
         }
     }
 };
@@ -414,7 +427,7 @@ const filterSlotTerms = function(rawList, validSet) {
         } else {
             let nm = (item === undefined || item === null) ? '' : String(item).trim();
             if (nm && validSet[nm]) {
-                out.push(item);
+                out.push([nm]);
             }
         }
     }
@@ -565,9 +578,9 @@ const syncAll = function(ui, context, opts) {
         let rename = detectLatentRename(prevLatents, st.activeLatents);
 
         // 1. Refresh all suppliers FIRST before touching customVariables
-        refreshSupplier(ui && ui.pathSupplier, st.modelVars, context);
-        refreshSupplier(ui && ui.medSupplier, st.modelVars, context);
-        refreshSupplier(ui && ui.modSupplier, st.modVars, context);
+        refreshTermSupplier(ui && ui.pathSupplier, st.modelVars, context);
+        refreshTermSupplier(ui && ui.medSupplier, st.modelVars, context);
+        refreshTermSupplier(ui && ui.modSupplier, st.modVars, context);
         refreshSupplier(ui && ui.covSupplier, st.covVars, context);
 
         let modelValidSet = makeSet(st.modelVars);
