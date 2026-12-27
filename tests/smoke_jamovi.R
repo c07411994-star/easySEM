@@ -19,6 +19,8 @@ check <- function(vars) {
             list(from = vars[1], to = vars[3], label = "")
         ),
         moderations = list(list(predictor = vars[1], outcome = vars[3], moderator = vars[4])),
+        # Options without a YAML default have no default in the wrapper jamovi generates
+        covPairs = list(), groupVar = NULL,
         medBootstrap = TRUE, bootSamples = 200L
     )
     info <- gsub("<[^>]+>", " ", r$modelInfo$content)
