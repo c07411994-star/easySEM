@@ -289,8 +289,10 @@ jobs:
 
           #### 3 步驟安裝
           1. 下載上方對應的 `.jmo` 檔案（**不用解壓縮**）。
-          2. 打開 **jamovi** → 右上角 **`+`（Modules）** → **Manage installed** → **Sideload**。
-          3. 選擇下載好的 `.jmo` 檔，重新啟動 jamovi 即可在上方選單看到 **easySEM**！
+          2. 打開 **jamovi** → 右上角 **`+`（模組 Modules）** → **管理已安裝（Manage installed）** → **側載的模組（Sideload）** 分頁。
+          3. 按中央的**上傳圖示**，選擇下載好的 `.jmo` 檔，即可在上方選單看到 **easySEM**！
+
+          > 請勿直接雙擊 `.jmo`、把它拖進 jamovi 視窗，或用「檔案 → 開啟」，否則會顯示「無法辨識的檔案格式」。
           EOF
           # List only the installers that were actually built
           {
