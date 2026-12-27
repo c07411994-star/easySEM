@@ -1,6 +1,25 @@
-# easySEM v1.6.2 — AMOS-Style Structural Equation Modeling for jamovi
+# easySEM v1.7.0 — AMOS-Style Structural Equation Modeling for jamovi
 
 **easySEM** 是一套專為 **jamovi** 設計、以 **R (`lavaan`)** 為核心的 **AMOS 風格結構方程模型（SEM / Path Analysis / CFA）模組**。借鏡 `pathj` 最順手的「拖拉式路徑建構＋**全自動多重中介辨識**」，並內建 **自動平行中介殘差共變（`M1 ↔ M2`）**、**無腦一步驟調節分析（One-Step Moderation `X → Y by W`）** 與 **一鍵控制變項（Control Variables / Covariates）**，同時以純 R + `lavaan` 實作完整信效度、常態／離群值診斷、多群組恆等性（含次序資料 `thresholds` / `theta` 參數化）、**多核心 Bootstrap 平行加速與智慧結果快取**、**AMOS 風格路徑圖** 與 APA 7th 摘要草稿，無需安裝 `semPlot` 或 `semTools`。
+
+---
+
+## v1.7.0 精簡預設輸出
+
+預設只顯示論文通常需要報告的內容，其餘改為選用。
+
+| 輸出 | 預設 | 開關位置 |
+| :--- | :--- | :--- |
+| 模型資訊、適配度（χ²、CFI、TLI、RMSEA、SRMR）、路徑係數、R²、路徑圖 | 顯示 | 第 7、8 區 |
+| 因素負荷量、信效度 | 有潛在變項時顯示 | 第 7 區 |
+| 直接／間接／總效果 | 有中介時顯示 | 第 1 區 |
+| 調節中介（IMM） | 有調節中介時顯示 | 第 2 區 |
+| 簡單斜率表與交互作用圖 | 只顯示交互作用顯著（p < .05）者；取消勾選 `Simple slopes & plot only if interaction p < .05` 可全部顯示 | 第 2 區 |
+| APA 草稿、共變異數與變異數、額外適配指標（GFI、AGFI、NFI、AIC、BIC）、參數標籤與技術註解、lavaan 語法 | 不顯示 | 第 7 區 Optional Details |
+| 常態性、離群值、殘差、修正指標 | 不顯示 | 第 7 區 AMOS Diagnostics |
+
+- 不適用的統計量（例如外生觀察變項的標準誤）改為留白並加註說明，不再顯示 `NaN`。
+- 計算方法與數值不變。以舊版儲存的分析會保留原本的輸出設定。
 
 ---
 
@@ -184,7 +203,7 @@ source("build_module.R")
 3. 展開 **3. Quick Mediation Shortcut (Optional)**，按 **`+ Add Mediation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Performance`（可勾選 **`Use Bootstrap CIs (Multi-Core)`**）。
 4. 把 `Age` 與 `Edu` 拖進 **`Control Variables`** — 系統立刻自動控制 `Engagement` 與 `Performance`（含 `Edu` 自動虛擬編碼及與 `Support` 的共變關係）。
 5. 展開 **2. One-Step Moderation (`X → Y by W`)**，按 **`+ Add Moderation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Autonomy`。
-6. 右側立即輸出：中介效果表（Specific / Total Indirect、`% Mediated`、Zhao et al. 2010 分類）、標示 **`Path Type`**（`Focal` / `Moderation` / `Control`）的迴歸表、經典三角形排版的 AMOS 路徑圖、Simple Slopes 表與交互作用圖、Hayes IMM 調節中介、信效度與 APA 7th 草稿。
+6. 右側立即輸出：中介效果表（Specific / Total Indirect、`% Mediated`、Zhao et al. 2010 分類）、標示 **`Path Type`**（`Focal` / `Moderation` / `Control`）的迴歸表、經典三角形排版的 AMOS 路徑圖、Hayes IMM 調節中介與信效度；交互作用顯著時另附 Simple Slopes 表與交互作用圖。APA 7th 草稿等細節可在第 7 區勾選。
 
 ---
 

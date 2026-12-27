@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM v1.6.2: Comprehensive Verification Test Suite (run with R + lavaan)
+# easySEM v1.7.0: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -839,6 +839,13 @@ stopifnot(all(grepl("^[A-Za-z0-9_.]+$", names(al_16$df))), !grepl("[^ -~\n]", al
 stopifnot(length(unique(names(al_16$df))) == 3L, amos_is_lavaan_id("a.b_1"), !amos_is_lavaan_id("_x"), !amos_is_lavaan_id("é1"))
 cat("[PASS] Test 16 passed.\n")
 
+# Integration tests request every output; Test 17 checks the lean defaults
+easysem_full <- function(...) {
+    a <- list(...)
+    full <- list(slopesSigOnly = FALSE, showApa = TRUE, showFitExtra = TRUE, showCovariances = TRUE, showDetails = TRUE)
+    do.call(easySEM::easysem, c(a, full[setdiff(names(full), names(a))]))
+}
+
 cat("\n[Test 10] Real jmvcore End-to-End Integration...\n")
 has_jmv <- requireNamespace("jmvcore", quietly = TRUE)
 has_pkg <- requireNamespace("easySEM", quietly = TRUE)
@@ -849,19 +856,19 @@ if (has_jmv && has_pkg) {
     # 10a. Fresh empty launch (regression guard for private$.init() crash)
     # Use 0x0 data.frame() for zero-variable launch (avoids upstream jmvcore::select()
     # bug when length(varsRequired) == 0 && ncol(df) > 0), plus 300-row no-model launch.
-    res_empty <- easySEM::easysem(data = data.frame())
+    res_empty <- easysem_full(data = data.frame())
     stopifnot(grepl("Quick Start", res_empty$modelInfo$content))
     stopifnot(!isTRUE(res_empty$simpleSlopesTable$visible))
     stopifnot(!isTRUE(res_empty$modMedTable$visible))
     stopifnot(!isTRUE(res_empty$modPlot$visible))
 
-    res_novars <- easySEM::easysem(data = demo_df, obsVars = "Age")
+    res_novars <- easysem_full(data = demo_df, obsVars = "Age")
     stopifnot(grepl("Quick Start", res_novars$modelInfo$content))
     stopifnot(!isTRUE(res_novars$simpleSlopesTable$visible))
     cat("  [10a] OK\n")
 
     # 10b. Pause mode (doNotRun = TRUE) with syntax preview
-    res_pause <- easySEM::easysem(
+    res_pause <- easysem_full(
         data = demo_df,
         factors = base_f3,
         structuralModels = list(list(), list(list("Support")), list(list("Support"), list("Engagement"))),
@@ -880,7 +887,7 @@ if (has_jmv && has_pkg) {
         list(label = "Performance", vars = c("p1", "p2", "p3", "p4")),
         list(label = "Autonomy",    vars = c("w1", "w2", "w3"))
     )
-    res_full <- easySEM::easysem(
+    res_full <- easysem_full(
         data = demo_df,
         factors = full_f4,
         structuralModels = list(list(), list(list("Support")), list(list("Support"), list("Engagement")), list()),
@@ -934,7 +941,7 @@ if (has_jmv && has_pkg) {
     cat("  [10c] OK\n")
 
     # 10d. Multi-group + Invariance
-    res_mg <- easySEM::easysem(
+    res_mg <- easysem_full(
         data = demo_df,
         factors = base_f3,
         structuralModels = list(list(), list(list("Support")), list(list("Support"), list("Engagement"))),
@@ -949,7 +956,7 @@ if (has_jmv && has_pkg) {
     cat("  [10d] OK\n")
 
     # 10e. Pure CFA + Controls graceful skip
-    res_cfa <- easySEM::easysem(
+    res_cfa <- easysem_full(
         data = demo_df,
         factors = base_f3,
         controlVars = c("Age", "Edu")
@@ -958,7 +965,7 @@ if (has_jmv && has_pkg) {
     cat("  [10e] OK\n")
 
     # 10f. Pure Observed Path Model (0 latent factors) + Controls + Moderation + Mediation
-    res_obs <- easySEM::easysem(
+    res_obs <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1", "w1"),
@@ -989,7 +996,7 @@ if (has_jmv && has_pkg) {
     cat("\n[Test 11] v1.4.0 One-Step Mediation, Parallel M1~~M2, Direct-Omitted, Bootstrap, CJK & Saturated APA...\n")
 
     # 11a. Pure Observed One-Step Simple Mediation (ZERO structuralModels needed!) + Saturated APA + Collinear Triangle Diagram
-    res_11a <- easySEM::easysem(
+    res_11a <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1012,7 +1019,7 @@ if (has_jmv && has_pkg) {
     cat("  [11a] OK\n")
 
     # 11b. Parallel Mediation (2 mediators in one row -> auto M1 ~~ M2 disturbance covariance + Total Indirect)
-    res_11b <- easySEM::easysem(
+    res_11b <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "w1", "p1"),
@@ -1027,7 +1034,7 @@ if (has_jmv && has_pkg) {
     cat("  [11b] OK\n")
 
     # 11c. Omitted Direct Path (medDirect = FALSE) -> must NOT falsely claim "Full (Indirect-Only)"
-    res_11c <- easySEM::easysem(
+    res_11c <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1042,7 +1049,7 @@ if (has_jmv && has_pkg) {
     cat("  [11c] OK\n")
 
     # 11d. One-Step Mediation + One-Step Moderation + One-Click Controls (zero Structural Paths touched!) + Hayes IMM
-    res_11d <- easySEM::easysem(
+    res_11d <- easysem_full(
         data = demo_df,
         factors = full_f4,
         mediations = list(list(predictor = list("Support"), mediator = list("Engagement"), outcome = list("Performance"))),
@@ -1062,7 +1069,7 @@ if (has_jmv && has_pkg) {
     cat("  [11d] OK\n")
 
     # 11e. Pure CFA with autoIndirect = TRUE (new default) must HIDE indirectTable cleanly
-    res_11e <- easySEM::easysem(
+    res_11e <- easysem_full(
         data = demo_df,
         factors = base_f3,
         autoIndirect = TRUE
@@ -1071,7 +1078,7 @@ if (has_jmv && has_pkg) {
     cat("  [11e] OK\n")
 
     # 11f. Pure Observed Path Multi-Group Invariance (0 latents -> 4-level observed path invariance)
-    res_11f <- easySEM::easysem(
+    res_11f <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1094,7 +1101,7 @@ if (has_jmv && has_pkg) {
     demo_cjk[["動機"]] <- demo_df$e1
     demo_cjk[["領導"]] <- demo_df$w2
     demo_cjk[["績效"]] <- demo_df$p1
-    res_11g <- easySEM::easysem(
+    res_11g <- easysem_full(
         data = demo_cjk,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("壓力", "支持", "動機", "領導", "績效"),
@@ -1115,7 +1122,7 @@ if (has_jmv && has_pkg) {
 
     # 11h. A moderator that is also a mediator stays in indirect effects; exogenous W stays out
     rows_11h <- function(paths, mods) {
-        do.call(easySEM::easysem, list(
+        do.call(easysem_full, list(
             data = demo_df, obsVars = c("s1", "e1", "p1", "w1"), paths = paths, moderations = mods
         ))$indirectTable$asDF
     }
@@ -1151,7 +1158,7 @@ if (has_jmv && has_pkg) {
 
     # 12b. Parallel bootstrap + exact reproducibility via iseed
     easySEM:::amos_fit_cache_clear()
-    res_12b1 <- easySEM::easysem(
+    res_12b1 <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1166,7 +1173,7 @@ if (has_jmv && has_pkg) {
     stopifnot(grepl("Bootstrap", res_12b1$modelInfo$content))
 
     easySEM:::amos_fit_cache_clear()
-    res_12b2 <- easySEM::easysem(
+    res_12b2 <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1182,7 +1189,7 @@ if (has_jmv && has_pkg) {
     cat(sprintf("  [12b] OK (max CI diff = %.2e)\n", ci_diff_12b))
 
     # 12c. Smart fit cache HIT (change diagramTheme, bootCiType, ciLevel, showNormality only)
-    res_12c <- easySEM::easysem(
+    res_12c <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1203,7 +1210,7 @@ if (has_jmv && has_pkg) {
     cat("  [12c] OK\n")
 
     # 12d. Smart fit cache INVALIDATION (change bootSamples 100 -> 110)
-    res_12d <- easySEM::easysem(
+    res_12d <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1218,7 +1225,7 @@ if (has_jmv && has_pkg) {
     cat("  [12d] OK\n")
 
     # 12e. Random seed (bootSeed = 0L) must bypass fit cache
-    res_12e1 <- easySEM::easysem(
+    res_12e1 <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1228,7 +1235,7 @@ if (has_jmv && has_pkg) {
         bootSeed = 0L,
         bootParallel = FALSE
     )
-    res_12e2 <- easySEM::easysem(
+    res_12e2 <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "p1"),
@@ -1246,7 +1253,7 @@ if (has_jmv && has_pkg) {
     cat("\n[Test 13] v1.4.3 Auto-Detected Multiple Mediation (Structural Paths) + Parallel M1~~M2 + Reachability Guard...\n")
 
     # 13a. Pure structuralModels parallel multiple mediation (zero mediations rows!) with autoParallelCov = TRUE
-    res_13a <- easySEM::easysem(
+    res_13a <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "w1", "p1"),
@@ -1271,7 +1278,7 @@ if (has_jmv && has_pkg) {
     cat("  [13a] OK\n")
 
     # 13b. Same model with autoParallelCov = FALSE -> must NOT inject e1 ~~ w1
-    res_13b <- easySEM::easysem(
+    res_13b <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "w1", "p1"),
@@ -1290,7 +1297,7 @@ if (has_jmv && has_pkg) {
 
     # 13c. Hybrid serial + parallel multiple mediation:
     # s1 -> e1 -> w1 -> p1 (serial!), s1 -> e1 -> p1, s1 -> w1 -> p1, s1 -> w2 -> p1 (parallel!)
-    res_13c <- easySEM::easysem(
+    res_13c <- easysem_full(
         data = demo_df,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("s1", "e1", "w1", "w2", "p1"),
@@ -1338,7 +1345,7 @@ if (has_jmv && has_pkg) {
     drop_idx <- which(df_14c$W > 3.2)
     df_14c$Y[drop_idx[seq_len(min(length(drop_idx), 60L))]] <- NA_real_
     stopifnot(abs(mean(df_14c$W) - mean(df_14c$W[!is.na(df_14c$Y)])) > 0.2)
-    res_14c <- easySEM::easysem(
+    res_14c <- easysem_full(
         data = df_14c,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("X", "W", "Y"),
@@ -1359,7 +1366,7 @@ if (has_jmv && has_pkg) {
         W = c(stats::rnorm(n_g, -1.0, 0.7), stats::rnorm(n_g, +1.0, 0.7))
     )
     df_14d$Y <- 0.3 * df_14d$X + 0.2 * df_14d$W + 0.3 * df_14d$X * df_14d$W + stats::rnorm(2L * n_g, 0, 0.7)
-    res_14d <- easySEM::easysem(
+    res_14d <- easysem_full(
         data = df_14d,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("X", "W", "Y"),
@@ -1385,7 +1392,7 @@ if (has_jmv && has_pkg) {
     )
     df_58$M <- 0.45 * df_58$X + 0.20 * df_58$W + 0.30 * df_58$X * df_58$W + stats::rnorm(n_58, 0, 0.7)
     df_58$Y <- 0.50 * df_58$M + 0.20 * df_58$X + 0.15 * df_58$W + 0.25 * df_58$M * df_58$W + stats::rnorm(n_58, 0, 0.7)
-    res_14e <- easySEM::easysem(
+    res_14e <- easysem_full(
         data = df_58,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("X", "M", "W", "Y"),
@@ -1421,7 +1428,7 @@ if (has_jmv && has_pkg) {
     stopifnot(grepl("Bootstrap", sl_notes_14e) && !grepl("Delta-method SEs", sl_notes_14e))
     stopifnot(grepl("Bootstrap", mm_notes_14e) && !grepl("Delta-method SEs", mm_notes_14e))
     # Verify BC (bca.simple) runs via fit cache without error and produces valid finite CIs
-    res_14f_bc <- easySEM::easysem(
+    res_14f_bc <- easysem_full(
         data = df_58,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("X", "M", "W", "Y"),
@@ -1450,7 +1457,7 @@ if (has_jmv && has_pkg) {
     # 14h. Fix #8 & #10: Product-of-SDs interaction beta note & uncentered W=0 note
     reg_notes_14e <- get_tbl_notes(res_14e$regressionsTable)
     stopifnot(grepl("β_std", reg_notes_14e) && grepl("SD\\(X\\)", reg_notes_14e))
-    res_14h_unc <- easySEM::easysem(
+    res_14h_unc <- easysem_full(
         data = df_58,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("X", "M", "W", "Y"),
@@ -1480,7 +1487,7 @@ if (has_jmv && has_pkg) {
         check.names = FALSE,
         stringsAsFactors = FALSE
     )
-    res_14i <- easySEM::easysem(
+    res_14i <- easysem_full(
         data = df_14i,
         factors = list(list(label = "F1", vars = NULL)),
         obsVars = c("BO total", "TI-6", "PE (score)", "Outcome-1"),
@@ -1506,7 +1513,7 @@ if (has_jmv && has_pkg) {
     grDevices::dev.off()
     stopifnot(file.exists(png_14i) && file.info(png_14i)$size > 1000)
     # Also test latent factors with spaces/hyphens for loadingsTable & reliabilityTable
-    res_14i_lat <- easySEM::easysem(
+    res_14i_lat <- easysem_full(
         data = df_14i,
         factors = list(
             list(label = "Latent X-1", vars = c("x-1", "x-2", "x-3")),
@@ -1521,7 +1528,34 @@ if (has_jmv && has_pkg) {
     stopifnot(any(res_14i_lat$reliabilityTable$asDF$latent == "Latent X-1"))
     cat("  [14i] OK\n")
 
-    cat("[PASS] Test 14 passed.\n\n=== ALL 16 easySEM v1.6.2 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 14 passed.\n")
+
+    cat("\n[Test 17] v1.7.0 Lean default output & optional details...\n")
+    vis_17 <- function(r) names(r)[vapply(names(r), function(n) isTRUE(r[[n]]$visible), logical(1))]
+    df_17 <- demo_df
+    set.seed(17)
+    df_17$sig <- df_17$s1 * df_17$w1 + rnorm(nrow(df_17), 0, 0.5)   # built-in interaction
+    df_17$nul <- df_17$s1 + rnorm(nrow(df_17))                       # none
+    fit_17 <- function(y, ...) easySEM::easysem(
+        data = df_17, obsVars = c("s1", "e1", "w1", y),
+        paths = list(list(from = "s1", to = "e1", label = ""), list(from = "e1", to = y, label = ""), list(from = "s1", to = y, label = "")),
+        moderations = lapply(y, function(k) list(predictor = "s1", outcome = k, moderator = "w1")), ...
+    )
+    optional_17 <- c("apaSummary", "covariancesTable", "variancesTable", "syntaxOutput")
+    core_17 <- c("modelInfo", "fitTable", "regressionsTable", "r2Table", "indirectTable")
+    r_nul <- fit_17("nul")
+    r_nul_all <- fit_17("nul", slopesSigOnly = FALSE)
+    if (r_nul_all$simpleSlopesTable$rowCount == 3L && r_nul$simpleSlopesTable$rowCount == 0L) {
+        stopifnot(!any(c("simpleSlopesTable", "modPlot") %in% vis_17(r_nul)))
+        stopifnot(any(grepl("not shown", vapply(r_nul$regressionsTable$notes, function(n) n$note, character(1)))))
+    } else stop("null interaction should be hidden by default and shown on request")
+    r_sig <- fit_17("sig")
+    stopifnot(all(core_17 %in% vis_17(r_sig)), !any(optional_17 %in% vis_17(r_sig)))
+    stopifnot(all(c("simpleSlopesTable", "modPlot") %in% vis_17(r_sig)), r_sig$simpleSlopesTable$rowCount == 3L)
+    r_all <- fit_17("sig", showApa = TRUE, showCovariances = TRUE, showSyntax = TRUE)
+    stopifnot(all(optional_17 %in% vis_17(r_all)))
+    stopifnot(!any(vapply(r_all$covariancesTable$asDF$pvalue, function(x) is.nan(suppressWarnings(as.numeric(x))), logical(1))))
+    cat("[PASS] Test 17 passed.\n\n=== ALL 17 easySEM v1.7.0 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
-    cat("[SKIP] Tests 10-14 (jmvcore integration) skipped (jmvcore or installed easySEM package not available locally).\n")
+    cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed easySEM package not available locally).\n")
 }

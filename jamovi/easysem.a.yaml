@@ -2,7 +2,7 @@
 name: easysem
 title: AMOS-Style SEM
 menuGroup: easySEM
-version: '1.6.2'
+version: '1.7.0'
 jas: '1.2'
 
 options:
@@ -143,7 +143,17 @@ options:
     default: true
 
   - name: showSimpleSlopes
-    title: Simple slopes (-1 SD, Mean, +1 SD) & IMM
+    title: Simple slopes (-1 SD, Mean, +1 SD)
+    type: Bool
+    default: true
+
+  - name: slopesSigOnly
+    title: 'Simple slopes & plot only if interaction p < .05'
+    type: Bool
+    default: true
+
+  - name: showModMed
+    title: 'Moderated mediation (IMM)'
     type: Bool
     default: true
 
@@ -364,10 +374,20 @@ options:
     type: Bool
     default: true
 
+  - name: showFitExtra
+    title: 'Extra fit indices (GFI, AGFI, NFI, AIC, BIC)'
+    type: Bool
+    default: false
+
   - name: showEstimates
     title: Parameter Estimates
     type: Bool
     default: true
+
+  - name: showCovariances
+    title: 'Covariances & Variances'
+    type: Bool
+    default: false
 
   - name: showR2
     title: R² (Explained Var.)
@@ -382,7 +402,12 @@ options:
   - name: showApa
     title: APA 7th Results Draft
     type: Bool
-    default: true
+    default: false
+
+  - name: showDetails
+    title: 'Parameter Labels & Technical Notes'
+    type: Bool
+    default: false
 
   - name: showNormality
     title: Normality & Mardia

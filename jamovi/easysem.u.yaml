@@ -237,7 +237,12 @@ children:
               - type: CheckBox
                 name: modCentering
               - type: CheckBox
+                name: showModMed
+              - type: CheckBox
                 name: showSimpleSlopes
+              - type: CheckBox
+                name: slopesSigOnly
+                enable: (showSimpleSlopes || showModPlot)
               - type: CheckBox
                 name: showModPlot
                 children:
@@ -443,7 +448,7 @@ children:
             stretchFactor: 1
             children:
               - type: Label
-                label: Model & Validity
+                label: Main Results
                 children:
                   - type: CheckBox
                     name: showFit
@@ -453,8 +458,17 @@ children:
                     name: showR2
                   - type: CheckBox
                     name: showReliability
+              - type: Label
+                label: Optional Details
+                children:
                   - type: CheckBox
                     name: showApa
+                  - type: CheckBox
+                    name: showFitExtra
+                  - type: CheckBox
+                    name: showCovariances
+                  - type: CheckBox
+                    name: showDetails
                   - type: CheckBox
                     name: showSyntax
           - type: LayoutBox

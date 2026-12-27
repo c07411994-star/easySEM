@@ -22,7 +22,7 @@ check <- function(vars) {
         moderations = list(list(predictor = vars[1], outcome = vars[3], moderator = vars[4])),
         # covPairs has no YAML default, so the generated wrapper requires it
         covPairs = list(),
-        medBootstrap = TRUE, bootSamples = 200L
+        medBootstrap = TRUE, bootSamples = 200L, slopesSigOnly = FALSE
     ))
     info <- gsub("<[^>]+>", " ", r$modelInfo$content)
     cat(regmatches(info, regexpr("SE / CI:.{0,120}", info)), "\n")

@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.6.2
+# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.7.0
 # ==============================================================================
 
 easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -530,7 +530,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "easySEM v1.6.2 — Quick Start",
+                    "easySEM v1.7.0 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
@@ -1068,7 +1068,10 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 } else {
                     self$results$fitTable$setNote(
                         "fitGuide",
-                        "Conventional good-fit benchmarks: χ²/df < 3.0, CFI/TLI ≥ .95, RMSEA ≤ .06, SRMR ≤ .08, GFI/AGFI ≥ .90."
+                        paste0(
+                            "Conventional good-fit benchmarks: χ²/df < 3.0, CFI/TLI ≥ .95, RMSEA ≤ .06, SRMR ≤ .08",
+                            if (isTRUE(opts$showFitExtra)) ", GFI/AGFI ≥ .90." else "."
+                        )
                     )
                 }
             }
@@ -1220,7 +1223,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                             group_var    = if (has_group) group_var_work else NULL,
                             group_labels = group_labels
                         )
-                        if (nrow(std_int_df) > 0L) {
+                        if (isTRUE(opts$showDetails) && nrow(std_int_df) > 0L) {
                             si_parts <- vapply(seq_len(nrow(std_int_df)), function(k) {
                                 g_pref <- if (nzchar(std_int_df$group[k])) paste0("[", std_int_df$group[k], "] ") else ""
                                 b_aw <- if (is.finite(std_int_df$beta_aw[k])) sprintf("%.3f", std_int_df$beta_aw[k]) else "NA"
@@ -1249,7 +1252,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                             )
                         }
                     }
-                    if (identical(se_opt, "bootstrap") && nzchar(std_res$method_label)) {
+                    if (isTRUE(opts$showDetails) && identical(se_opt, "bootstrap") && nzchar(std_res$method_label)) {
                         self$results$regressionsTable$setNote(
                             "stdCiNote",
                             paste0("Std. CI method: ", std_res$method_label, ".")
@@ -1259,6 +1262,15 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     self$results$regressionsTable$setVisible(FALSE)
                 }
 
+            }
+
+            if (isTRUE(opts$showCovariances)) {
+                # Observed predictors are fixed.x: their (co)variances are sample values without a test
+                blank_na <- function(x) if (length(x) != 1L || is.na(x)) "" else x
+                blank_se <- function(x) if (length(x) != 1L || is.na(x) || x == 0) "" else x
+                fixed_note <- "Rows without S.E. are sample values of observed predictors (or fixed parameters), so they are not tested."
+                ld_cv <- pe_raw[pe_raw$op == "=~", , drop = FALSE]
+                rg_cv <- pe_raw[pe_raw$op == "~", , drop = FALSE]
                 cv <- pe_raw[pe_raw$op == "~~" & pe_raw$lhs != pe_raw$rhs, , drop = FALSE]
                 if (nrow(cv) > 0L) {
                     for (i in seq_len(nrow(cv))) {
@@ -1268,19 +1280,20 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                             arrow = "↔",
                             var2 = disp_v(cv$rhs[i]),
                             est = cv$est[i],
-                            se = cv$se[i],
-                            z = cv$z[i],
-                            pvalue = cv$pvalue[i],
+                            se = blank_se(cv$se[i]),
+                            z = blank_na(cv$z[i]),
+                            pvalue = blank_na(cv$pvalue[i]),
                             std_all = cv$std.all[i]
                         ))
                     }
+                    if (any(is.na(cv$z))) self$results$covariancesTable$setNote("fixedNote", fixed_note)
                 } else {
                     self$results$covariancesTable$setVisible(FALSE)
                 }
 
                 vr <- pe_raw[pe_raw$op == "~~" & pe_raw$lhs == pe_raw$rhs, , drop = FALSE]
-                lat_names <- unique(ld$lhs)
-                endo_names <- unique(c(ld$rhs, rg$lhs))
+                lat_names <- unique(ld_cv$lhs)
+                endo_names <- unique(c(ld_cv$rhs, rg_cv$lhs))
                 if (nrow(vr) > 0L) {
                     for (i in seq_len(nrow(vr))) {
                         vnm <- vr$lhs[i]
@@ -1294,12 +1307,13 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                             var = disp_v(vnm),
                             type = vtype,
                             est = vr$est[i],
-                            se = vr$se[i],
-                            z = vr$z[i],
-                            pvalue = vr$pvalue[i],
+                            se = blank_se(vr$se[i]),
+                            z = blank_na(vr$z[i]),
+                            pvalue = blank_na(vr$pvalue[i]),
                             std_all = vr$std.all[i]
                         ))
                     }
+                    if (any(is.na(vr$z))) self$results$variancesTable$setNote("fixedNote", fixed_note)
                 } else {
                     self$results$variancesTable$setVisible(FALSE)
                 }
@@ -1398,7 +1412,9 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         pct_mediated = pct_med,
                         med_class = med_cls
                     )
-                    self$results$indirectTable$addRow(rowKey = i, values = row_vals)
+                    tbl_vals <- row_vals
+                    if (is.na(pct_med)) tbl_vals$pct_mediated <- ""
+                    self$results$indirectTable$addRow(rowKey = i, values = tbl_vals)
                     ind_list[[i]] <- as.data.frame(row_vals, stringsAsFactors = FALSE)
                 }
                 ind_summary_df <- do.call(rbind, ind_list)
@@ -1412,7 +1428,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         paste0("Confidence intervals computed via ", opts$bootSamples,
                                " bootstrap samples (", boot_ci_lbl, core_suffix, "). ",
                                "Classification follows Zhao, Lynch, & Chen (2010) evaluated on bootstrap CIs excluding 0. ",
-                               "Std. CI method: ", std_res$method_label, ".")
+                               if (isTRUE(opts$showDetails)) paste0("Std. CI method: ", std_res$method_label, ".") else "")
                     )
                 } else {
                     self$results$indirectTable$setNote(
@@ -1465,28 +1481,40 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 )
                 slopes_se_method <- attr(slopes_df, "se_method")
                 slopes_boot_n <- attr(slopes_df, "boot_n")
+                # Probe only significant interactions by default; the APA draft still reports every test
+                slopes_show <- slopes_df
+                if (isTRUE(opts$slopesSigOnly) && nrow(slopes_df) > 0L) {
+                    slopes_show <- slopes_df[!is.na(slopes_df$int_p) & slopes_df$int_p < .05, , drop = FALSE]
+                    if ((isTRUE(opts$showSimpleSlopes) || isTRUE(opts$showModPlot)) && nrow(slopes_show) < nrow(slopes_df)) {
+                        self$results$regressionsTable$setNote("slopesNote", paste0(
+                            if (nrow(slopes_show) == 0L) "No interaction was significant (p < .05), so simple slopes and the interaction plot are not shown."
+                            else "Simple slopes and the interaction plot are shown only for significant interactions (p < .05).",
+                            " To show all, untick 'Simple slopes & plot only if interaction p < .05' under 2. One-Step Moderation."
+                        ))
+                    }
+                }
                 if (isTRUE(opts$showSimpleSlopes)) {
-                    if (nrow(slopes_df) > 0L) {
+                    if (nrow(slopes_show) > 0L) {
                         self$results$simpleSlopesTable$setVisible(TRUE)
-                        for (i in seq_len(nrow(slopes_df))) {
+                        for (i in seq_len(nrow(slopes_show))) {
                             self$results$simpleSlopesTable$addRow(rowKey = i, values = list(
-                                group      = slopes_df$group[i],
-                                path_label = slopes_df$path_label[i],
-                                moderator  = slopes_df$moderator[i],
-                                level      = slopes_df$level[i],
-                                w_val      = slopes_df$w_val[i],
-                                slope      = slopes_df$slope[i],
-                                se         = slopes_df$se[i],
-                                z          = slopes_df$z[i],
-                                pvalue     = slopes_df$pvalue[i],
-                                ci_lower   = slopes_df$ci_lower[i],
-                                ci_upper   = slopes_df$ci_upper[i],
-                                verdict    = slopes_df$verdict[i]
+                                group      = slopes_show$group[i],
+                                path_label = slopes_show$path_label[i],
+                                moderator  = slopes_show$moderator[i],
+                                level      = slopes_show$level[i],
+                                w_val      = slopes_show$w_val[i],
+                                slope      = slopes_show$slope[i],
+                                se         = slopes_show$se[i],
+                                z          = slopes_show$z[i],
+                                pvalue     = slopes_show$pvalue[i],
+                                ci_lower   = slopes_show$ci_lower[i],
+                                ci_upper   = slopes_show$ci_upper[i],
+                                verdict    = slopes_show$verdict[i]
                             ))
                         }
                         # Interaction test note (Fix #6: reflects Bootstrap vs Delta-method draws; Fix #4: group-specific mean/SD)
-                        uniq_u <- !duplicated(paste(slopes_df$group, slopes_df$mod_index, sep = "|||"))
-                        iu <- slopes_df[uniq_u, , drop = FALSE]
+                        uniq_u <- !duplicated(paste(slopes_show$group, slopes_show$mod_index, sep = "|||"))
+                        iu <- slopes_show[uniq_u, , drop = FALSE]
                         int_txts <- vapply(seq_len(nrow(iu)), function(k) {
                             ptxt <- if (is.na(iu$int_p[k])) "p = NA" else if (iu$int_p[k] < 0.001) "p < .001" else sprintf("p = %.3f", iu$int_p[k])
                             sprintf("%s by %s: B = %.3f (z = %.2f, %s)", iu$path_label[k], iu$moderator[k], iu$int_est[k], iu$int_z[k], ptxt)
@@ -1508,7 +1536,9 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     } else {
                         self$results$simpleSlopesTable$setVisible(FALSE)
                     }
+                }
 
+                if (isTRUE(opts$showModMed) || isTRUE(opts$showApa)) {
                     modmed_df <- amos_compute_modmed(
                         fit              = fit,
                         mod_specs        = mod_prep$mod_specs,
@@ -1525,7 +1555,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     mm_se_method <- attr(modmed_df, "se_method")
                     mm_boot_n <- attr(modmed_df, "boot_n")
                     mm_has_dual <- isTRUE(attr(modmed_df, "has_dual_stage"))
-                    if (nrow(modmed_df) > 0L) {
+                    if (isTRUE(opts$showModMed) && nrow(modmed_df) > 0L) {
                         self$results$modMedTable$setVisible(TRUE)
                         for (i in seq_len(nrow(modmed_df))) {
                             self$results$modMedTable$addRow(rowKey = i, values = as.list(modmed_df[i, , drop = FALSE]))
@@ -1549,9 +1579,10 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     }
                 }
 
-                if (isTRUE(opts$showModPlot) && !is.null(slopes_df) && nrow(slopes_df) > 0L) {
+                if (isTRUE(opts$showModPlot) && !is.null(slopes_show) && nrow(slopes_show) > 0L) {
                     self$results$modPlot$setVisible(TRUE)
                     sel_m <- max(1L, min(as.integer(opts$modPlotIndex), length(mod_prep$mod_specs)))
+                    if (!(sel_m %in% slopes_show$mod_index)) sel_m <- slopes_show$mod_index[1L]
                     sel_g <- max(1L, min(as.integer(opts$diagramGroup), n_groups))
                     g_lbl_plot <- if (has_group) resolve_grp(sel_g) else ""
                     sub_sl <- slopes_df[slopes_df$mod_index == sel_m & slopes_df$group == g_lbl_plot, , drop = FALSE]

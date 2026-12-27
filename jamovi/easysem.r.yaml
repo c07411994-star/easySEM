@@ -64,18 +64,23 @@ items:
       - name: gfi
         title: GFI
         type: number
+        visible: (showFitExtra)
       - name: agfi
         title: AGFI
         type: number
+        visible: (showFitExtra)
       - name: nfi
         title: NFI
         type: number
+        visible: (showFitExtra)
       - name: aic
         title: AIC
         type: number
+        visible: (showFitExtra)
       - name: bic
         title: BIC
         type: number
+        visible: (showFitExtra)
 
   - name: reliabilityTable
     title: Reliability & Convergent Validity (α, CR, AVE)
@@ -214,6 +219,7 @@ items:
       - name: label
         title: Label
         type: text
+        visible: (showDetails)
       - name: est
         title: Estimate (B)
         type: number
@@ -250,7 +256,7 @@ items:
   - name: covariancesTable
     title: Covariances & Correlations
     type: Table
-    visible: (showEstimates)
+    visible: (showCovariances)
     columns:
       - name: group
         title: Group
@@ -285,7 +291,7 @@ items:
   - name: variancesTable
     title: Variances & Error Terms
     type: Table
-    visible: (showEstimates)
+    visible: (showCovariances)
     columns:
       - name: group
         title: Group
@@ -341,6 +347,7 @@ items:
       - name: label
         title: Effect Name
         type: text
+        visible: (showDetails)
       - name: effectType
         title: Type
         type: text
@@ -435,7 +442,7 @@ items:
   - name: modMedTable
     title: Moderated Mediation (Hayes IMM & Conditional Indirect Effects)
     type: Table
-    visible: (showSimpleSlopes)
+    visible: (showModMed)
     columns:
       - name: group
         title: Group
