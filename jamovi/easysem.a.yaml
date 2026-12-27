@@ -2,7 +2,7 @@
 name: easysem
 title: AMOS-Style SEM
 menuGroup: easySEM
-version: '1.6.1'
+version: '1.6.2'
 jas: '1.2'
 
 options:

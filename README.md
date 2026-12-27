@@ -1,6 +1,12 @@
-# easySEM v1.6.1 — AMOS-Style Structural Equation Modeling for jamovi
+# easySEM v1.6.2 — AMOS-Style Structural Equation Modeling for jamovi
 
 **easySEM** 是一套專為 **jamovi** 設計、以 **R (`lavaan`)** 為核心的 **AMOS 風格結構方程模型（SEM / Path Analysis / CFA）模組**。借鏡 `pathj` 最順手的「拖拉式路徑建構＋**全自動多重中介辨識**」，並內建 **自動平行中介殘差共變（`M1 ↔ M2`）**、**無腦一步驟調節分析（One-Step Moderation `X → Y by W`）** 與 **一鍵控制變項（Control Variables / Covariates）**，同時以純 R + `lavaan` 實作完整信效度、常態／離群值診斷、多群組恆等性（含次序資料 `thresholds` / `theta` 參數化）、**多核心 Bootstrap 平行加速與智慧結果快取**、**AMOS 風格路徑圖** 與 APA 7th 摘要草稿，無需安裝 `semPlot` 或 `semTools`。
+
+---
+
+## v1.6.2 修正
+
+- **調節變項同時也是中介變項時，間接效果遺漏**：例如 `X → M → Y`，而 `M` 又被設為另一條路徑的調節變項時，舊版會漏列經過 `M` 的間接效果，使總效果等於直接效果。此類模型請以新版重跑；路徑係數、調節與適配度結果不受影響。
 
 ---
 

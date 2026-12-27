@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM v1.6.1: Comprehensive Verification Test Suite (run with R + lavaan)
+# easySEM v1.6.2: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1113,6 +1113,24 @@ if (has_jmv && has_pkg) {
     stopifnot(grepl("Bootstrap", res_11g$modelInfo$content))
     cat("  [11g] OK\n")
 
+    # 11h. A moderator that is also a mediator stays in indirect effects; exogenous W stays out
+    rows_11h <- function(paths, mods) {
+        do.call(easySEM::easysem, list(
+            data = demo_df, obsVars = c("s1", "e1", "p1", "w1"), paths = paths, moderations = mods
+        ))$indirectTable$asDF
+    }
+    p_11h <- function(a, b) list(from = a, to = b, label = "")
+    m_11h <- function(x, y, w) list(predictor = x, outcome = y, moderator = w)
+    base_11h <- list(p_11h("s1", "e1"), p_11h("e1", "p1"), p_11h("s1", "p1"))
+    t_11h <- rows_11h(c(base_11h, list(p_11h("e1", "w1"), p_11h("w1", "p1"))), list(m_11h("s1", "w1", "e1"), m_11h("e1", "p1", "w1")))
+    g_11h <- function(t, type, desc) t$est[t$effectType == type & grepl(desc, t$pathDesc, fixed = TRUE)][1L]
+    stopifnot("s1 → e1 → p1" %in% t_11h$pathDesc, "s1 → e1 → w1 → p1" %in% t_11h$pathDesc)
+    stopifnot(abs(g_11h(t_11h, "Total", "s1 → p1") - g_11h(t_11h, "Direct", "s1 → p1") -
+                  sum(t_11h$est[t_11h$effectType == "Specific Indirect" & grepl("^s1 .*p1$", t_11h$pathDesc)])) < 1e-6)
+    x_11h <- rows_11h(base_11h, list(m_11h("s1", "e1", "w1")))
+    stopifnot(!any(grepl("^w1", x_11h$pathDesc)), "s1 → e1 → p1" %in% x_11h$pathDesc)
+    cat("  [11h] OK\n")
+
     cat("[PASS] Test 11 passed.\n")
 
     cat("\n[Test 12] v1.4.2 Parallel Bootstrap Acceleration, iseed Reproducibility & Smart Fit Cache...\n")
@@ -1503,7 +1521,7 @@ if (has_jmv && has_pkg) {
     stopifnot(any(res_14i_lat$reliabilityTable$asDF$latent == "Latent X-1"))
     cat("  [14i] OK\n")
 
-    cat("[PASS] Test 14 passed.\n\n=== ALL 16 easySEM v1.6.1 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 14 passed.\n\n=== ALL 16 easySEM v1.6.2 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 (jmvcore integration) skipped (jmvcore or installed easySEM package not available locally).\n")
 }

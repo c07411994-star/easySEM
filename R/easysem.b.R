@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.6.1
+# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.6.2
 # ==============================================================================
 
 easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -313,7 +313,10 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
 
             # Exclude pure moderators W (unless explicitly named as a focal mediation predictor)
             # from automatic mediation path tracing and 2nd-stage IMM upstream scanning
-            pure_mod_ws <- setdiff(mod_prep$mod_ws, med_prep$focal_predictors)
+            # A moderator that is itself predicted by another variable is also a mediator: keep it in
+            # indirect effects, otherwise "total" effects silently equal the direct effects.
+            mod_targets <- unique(unlist(lapply(mod_prep$paths, function(p) as.character(p$to)), use.names = FALSE))
+            pure_mod_ws <- setdiff(mod_prep$mod_ws, c(med_prep$focal_predictors, mod_targets))
 
             all_display_map <- c(alias_map$alias_to_orig, ctrl_prep$ctrl_display_map, mod_prep$mod_display_map)
 
@@ -527,7 +530,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "easySEM v1.6.1 — Quick Start",
+                    "easySEM v1.6.2 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
