@@ -1,12 +1,12 @@
 ---
 title: pathweave - Path Analysis & SEM
 name: pathweave
-version: 1.8.0
+version: 1.8.1
 jms: '1.0'
 authors:
   - Jing-Fu Lin
 maintainer: Jing-Fu Lin <c07411994@gmail.com>
-date: '2026-12-27'
+date: '2026-12-28'
 type: R
 description: >-
   Path analysis, confirmatory factor analysis, and structural equation modeling,

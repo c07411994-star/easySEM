@@ -1,8 +1,8 @@
 Package: pathweave
 Type: Package
 Title: Path Analysis and Structural Equation Modeling for jamovi
-Version: 1.8.0
-Date: 2026-12-27
+Version: 1.8.1
+Date: 2026-12-28
 Author: Jing-Fu Lin
 Maintainer: Jing-Fu Lin <c07411994@gmail.com>
 Description: Point-and-click path analysis, confirmatory factor analysis, and

@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.0
+# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.1
 # ==============================================================================
 
 pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -530,7 +530,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "pathweave v1.8.0 — Quick Start",
+                    "pathweave v1.8.1 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
@@ -1538,7 +1538,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         mg_tag_sl <- if (has_group) {
                             " Each group's W is probed at that group's own analysis-sample mean and SD."
                         } else {
-                            " W is probed at the analysis-sample mean and ±1 SD (or 0/1 levels for binary W)."
+                            " W is probed at the analysis-sample mean and ±1 SD (or at the two observed values of a binary W)."
                         }
                         self$results$simpleSlopesTable$setNote(
                             "intNote",

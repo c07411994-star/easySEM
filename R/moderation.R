@@ -225,6 +225,7 @@ amos_prepare_moderation <- function(
         raw <- df[[nm]]
         is_binary <- FALSE
         lvls <- character(0)
+        lvl_vals <- c(0, 1)
         if (is.factor(raw) || is.character(raw) || is.logical(raw)) {
             non_na <- unique(as.character(raw[!is.na(raw)]))
             lvls <- if (is.factor(raw)) levels(droplevels(raw)) else sort(non_na)
@@ -252,6 +253,16 @@ amos_prepare_moderation <- function(
         }
 
         num_ref <- if (!is.null(idx_use)) num_raw[idx_use] else num_raw
+        if (!is_binary) {
+            # A numeric column with two distinct values (e.g., 0/1) is binary as well: keep its own
+            # codes and probe W at those values, not at mean ± 1 SD, which no case can have.
+            u_vals <- sort(unique(num_ref[is.finite(num_ref)]))
+            if (length(u_vals) == 2L) {
+                is_binary <- TRUE
+                lvl_vals <- u_vals
+                lvls <- paste0(nm_disp, " = ", format(u_vals, trim = TRUE))
+            }
+        }
         mu_raw <- mean(num_ref, na.rm = TRUE)
         sd_raw <- stats::sd(num_ref, na.rm = TRUE)
         if (!is.finite(mu_raw)) mu_raw <- 0
@@ -269,6 +280,8 @@ amos_prepare_moderation <- function(
             raw_vals = num_raw,
             is_binary = is_binary,
             levels = lvls,
+            level_vals = lvl_vals,
+            recoded = is_binary && !is.numeric(raw),
             mean_raw = mu_raw,
             sd_raw = sd_raw,
             centered = isTRUE(center)
@@ -358,7 +371,7 @@ amos_prepare_moderation <- function(
                 mod_notes <- c(mod_notes, w_info$note)
                 next
             }
-            if (isTRUE(w_info$is_binary)) {
+            if (isTRUE(w_info$recoded)) {
                 mod_notes <- c(mod_notes, paste0(
                     "Binary moderator '", w_disp, "' auto-coded as 0 = ", w_info$levels[1L],
                     ", 1 = ", w_info$levels[2L],
@@ -376,6 +389,8 @@ amos_prepare_moderation <- function(
         x_comp_sd <- if (!x_is_lat) x_info$sd_raw else NA_real_
         w_is_binary <- (!w_is_lat) && isTRUE(w_info$is_binary)
         w_levels <- if (w_is_binary) w_info$levels else character(0)
+        w_level_vals <- if (w_is_binary) w_info$level_vals else numeric(0)
+        w_recoded <- w_is_binary && isTRUE(w_info$recoded)
         w_mean_raw <- if (!w_is_lat) w_info$mean_raw else 0
         w_sd_raw <- if (!w_is_lat) w_info$sd_raw else NA_real_
 
@@ -477,6 +492,8 @@ amos_prepare_moderation <- function(
             int_is_lat = int_is_lat,
             w_is_binary = w_is_binary,
             w_levels = w_levels,
+            w_level_vals = w_level_vals,
+            w_recoded = w_recoded,
             w_mean_raw = w_mean_raw,
             w_sd_raw = w_sd_raw,
             w_comp_sd = w_comp_sd,
@@ -670,12 +687,9 @@ amos_resolve_w_probes <- function(
     has_group = FALSE
 ) {
     if (isTRUE(sp$w_is_binary) && length(sp$w_levels) == 2L) {
-        w_vals <- if (isTRUE(sp$centered)) {
-            c(-sp$w_mean_raw, 1.0 - sp$w_mean_raw)
-        } else {
-            c(0.0, 1.0)
-        }
-        lvl_names <- c(
+        lv <- if (length(sp$w_level_vals) == 2L) as.numeric(sp$w_level_vals) else c(0.0, 1.0)
+        w_vals <- if (isTRUE(sp$centered)) lv - sp$w_mean_raw else lv
+        lvl_names <- if (isFALSE(sp$w_recoded)) as.character(sp$w_levels) else c(
             paste0(sp$w_levels[1L], " (0)"),
             paste0(sp$w_levels[2L], " (1)")
         )

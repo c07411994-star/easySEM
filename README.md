@@ -54,7 +54,7 @@ jmvtools::install()
 
 ## Validation
 
-Results were compared with published values and with independent calculations (semTools, psych, and OLS regression as used by PROCESS): see [docs/VALIDATION.md](docs/VALIDATION.md). Automated tests run on every push, and each build is checked inside jamovi's own R.
+Results reproduce seven published studies as analyzed with PROCESS, Mplus, or lavaan (69 values), and agree with independent calculations in semTools, psych, and OLS regression (48 values): see [docs/VALIDATION.md](docs/VALIDATION.md). Automated tests run on every push, and each build is checked inside jamovi's own R.
 
 ## Limitations
 

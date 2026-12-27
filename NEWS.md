@@ -1,4 +1,9 @@
-# pathweave 1.8.0
+# pathweave 1.8.1
+
+- Fixed: numeric two-value moderators (such as 0/1) were probed at the mean and +/- 1 SD instead of at their two values. This affected simple slopes and conditional indirect effects, but not the interaction test or the index of moderated mediation. Moderators stored as text or factors were already correct.
+- Added a comparison with published PROCESS, Mplus, and lavaan results.
+
+# 1.8.0
 
 - Renamed the package to pathweave. Statistical methods and results are unchanged.
 - Clear message naming the variables when a model variable has no data or no variation.

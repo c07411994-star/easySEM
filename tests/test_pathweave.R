@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave v1.8.0: Comprehensive Verification Test Suite (run with R + lavaan)
+# pathweave v1.8.1: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1555,7 +1555,21 @@ if (has_jmv && has_pkg) {
     r_all <- fit_17("sig", showApa = TRUE, showCovariances = TRUE, showSyntax = TRUE)
     stopifnot(all(optional_17 %in% vis_17(r_all)))
     stopifnot(!any(vapply(r_all$covariancesTable$asDF$pvalue, function(x) is.nan(suppressWarnings(as.numeric(x))), logical(1))))
-    cat("[PASS] Test 17 passed.\n\n=== ALL 17 pathweave v1.8.0 TESTS PASSED SUCCESSFULLY! ===\n")
+    # 17b. Numeric two-value moderators are probed at their own values (0/1, 1/2), like a factor
+    df_17$g01 <- as.integer(df_17$Group == "Branch_B")
+    df_17$g12 <- df_17$g01 + 1L
+    lm_17 <- stats::coef(stats::lm(nul ~ s1 * g01, df_17))
+    ref_17 <- unname(c(lm_17["s1"], lm_17["s1"] + lm_17["s1:g01"]))
+    for (w_17 in c("g01", "g12", "Group")) for (cen_17 in c(TRUE, FALSE)) {
+        r_17 <- pathweave::pathweave(
+            data = df_17, obsVars = c("s1", "nul"), paths = list(list(from = "s1", to = "nul", label = "")),
+            moderations = list(list(predictor = "s1", outcome = "nul", moderator = w_17)),
+            modCentering = cen_17, slopesSigOnly = FALSE
+        )$simpleSlopesTable$asDF
+        stopifnot(nrow(r_17) == 2L, max(abs(r_17$slope - ref_17)) < 1e-5)
+    }
+    cat("  [17b] OK\n")
+    cat("[PASS] Test 17 passed.\n\n=== ALL 17 pathweave v1.8.1 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed pathweave package not available locally).\n")
 }
