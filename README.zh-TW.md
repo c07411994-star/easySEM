@@ -7,8 +7,6 @@
 - 更新紀錄：[docs/CHANGELOG.zh-TW.md](docs/CHANGELOG.zh-TW.md)
 - 數值驗證：[docs/VALIDATION.md](docs/VALIDATION.md)
 
-> AMOS、SPSS 為 IBM 的產品名稱。pathweave 是獨立開發的開源模組，與 IBM 無關，也未經其授權或背書。
-
 ---
 
 ## 控制變項

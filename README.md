@@ -65,5 +65,3 @@ Results were compared with published values and with independent calculations (s
 ## Author and license
 
 Jing-Fu Lin (林敬馥). Released under GPL-3 or later. The code was developed with AI assistance. Please report problems through [GitHub Issues](https://github.com/c07411994-star/easySEM/issues).
-
-AMOS and SPSS are product names of IBM. pathweave is an independent open-source project and is not affiliated with or endorsed by IBM.
