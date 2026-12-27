@@ -11,7 +11,8 @@ cn <- c("\u58d3\u529b", "\u6eff\u610f", "\u96e2\u8077", "\u8ce6\u80fd") # Chines
 for (i in 1:4) d[[cn[i]]] <- d[[c("s1", "e1", "p1", "w1")[i]]]
 
 check <- function(vars) {
-    r <- easySEM::easysem(
+    # do.call: the generated wrapper treats a bare symbol in obsVars as a column name
+    r <- do.call(easySEM::easysem, list(
         data = d, obsVars = vars,
         paths = list(
             list(from = vars[1], to = vars[2], label = ""),
@@ -19,10 +20,10 @@ check <- function(vars) {
             list(from = vars[1], to = vars[3], label = "")
         ),
         moderations = list(list(predictor = vars[1], outcome = vars[3], moderator = vars[4])),
-        # Options without a YAML default have no default in the wrapper jamovi generates
-        covPairs = list(), groupVar = NULL,
+        # covPairs has no YAML default, so the generated wrapper requires it
+        covPairs = list(),
         medBootstrap = TRUE, bootSamples = 200L
-    )
+    ))
     info <- gsub("<[^>]+>", " ", r$modelInfo$content)
     cat(regmatches(info, regexpr("SE / CI:.{0,120}", info)), "\n")
     stopifnot(grepl("Bootstrap (B = 200", info, fixed = TRUE), !grepl("Bootstrap failed|fell back", info))
