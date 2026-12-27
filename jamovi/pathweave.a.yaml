@@ -1,8 +1,8 @@
 ---
-name: easysem
-title: AMOS-Style SEM
-menuGroup: easySEM
-version: '1.7.0'
+name: pathweave
+title: Path Analysis & SEM
+menuGroup: pathweave
+version: '1.8.0'
 jas: '1.2'
 
 options:
@@ -316,7 +316,7 @@ options:
       - name: robust.sem
         title: Robust SEM (Satorra-Bentler)
       - name: bootstrap
-        title: Bootstrap (AMOS Style)
+        title: Bootstrap
     default: default
 
   - name: bootSamples
@@ -449,7 +449,7 @@ options:
     default: false
 
   - name: showDiagram
-    title: Display AMOS Path Diagram
+    title: Display Path Diagram
     type: Bool
     default: true
 
@@ -472,7 +472,7 @@ options:
     type: List
     options:
       - name: lr
-        title: Left to Right (AMOS)
+        title: Left to Right
       - name: tb
         title: Top to Bottom
     default: lr
@@ -482,7 +482,7 @@ options:
     type: List
     options:
       - name: amos
-        title: Classic AMOS
+        title: Classic
       - name: modern
         title: Modern Blue
       - name: bw

@@ -192,7 +192,7 @@ jobs:
           PY="$(command -v python3 || command -v python)"
           "$PY" -m zipfile -e "$JMO" "$OUT"
           # Same library order as jamovi's engine: the module, then jmv, then base
-          "$RSCRIPT" tests/smoke_jamovi.R "$OUT/easySEM/R" "$MODS/jmv/R" "$MODS/base/R"
+          "$RSCRIPT" tests/smoke_jamovi.R "$OUT/pathweave/R" "$MODS/jmv/R" "$MODS/base/R"
 
       - name: Verify and rename .jmo artifact
         shell: bash
@@ -228,17 +228,17 @@ jobs:
               with zipfile.ZipFile(jmo, "r") as zf:
                   names = zf.namelist()
                   top_dirs = sorted({n.split("/")[0] for n in names if "/" in n})
-                  r_pkgs = sorted({n.split("/")[2] for n in names if n.startswith("easySEM/R/") and len(n.split("/")) >= 3})
+                  r_pkgs = sorted({n.split("/")[2] for n in names if n.startswith("pathweave/R/") and len(n.split("/")) >= 3})
                   print(f"Total entries: {len(names)}", flush=True)
                   print(f"Top-level dirs: {safe(top_dirs)}", flush=True)
-                  print(f"Bundled R packages under easySEM/R/: {safe(r_pkgs)}", flush=True)
-                  if "easySEM/jamovi.yaml" in names:
-                      print("--- easySEM/jamovi.yaml (key fields) ---", flush=True)
-                      yml_txt = zf.read("easySEM/jamovi.yaml").decode("utf-8", errors="replace")
+                  print(f"Bundled R packages under pathweave/R/: {safe(r_pkgs)}", flush=True)
+                  if "pathweave/jamovi.yaml" in names:
+                      print("--- pathweave/jamovi.yaml (key fields) ---", flush=True)
+                      yml_txt = zf.read("pathweave/jamovi.yaml").decode("utf-8", errors="replace")
                       for line in yml_txt.splitlines():
                           if line.startswith(("name:", "version:", "rVersion:", "minApp:")):
                               print(safe(line), flush=True)
-                  missing = [req for req in ("easySEM/jamovi.yaml", "easySEM/R/easySEM/DESCRIPTION") if req not in names]
+                  missing = [req for req in ("pathweave/jamovi.yaml", "pathweave/R/pathweave/DESCRIPTION") if req not in names]
                   if missing:
                       print(f"::error::Missing required entries in {safe(jmo)}: {safe(missing)}", flush=True)
                       print("::error::First 30 archive entries:", flush=True)
@@ -251,10 +251,10 @@ jobs:
                           for line in tail:
                               print(f"::error::  {safe(line)}", flush=True)
                       sys.exit(1)
-                  if "easySEM/R/lavaan/DESCRIPTION" in names:
-                      print("[OK] easySEM/R/lavaan/DESCRIPTION bundled.", flush=True)
+                  if "pathweave/R/lavaan/DESCRIPTION" in names:
+                      print("[OK] pathweave/R/lavaan/DESCRIPTION bundled.", flush=True)
                   else:
-                      print("::warning::easySEM/R/lavaan/DESCRIPTION not found inside .jmo (may be provided by base or missing).", flush=True)
+                      print("::warning::pathweave/R/lavaan/DESCRIPTION not found inside .jmo (may be provided by base or missing).", flush=True)
                   print("[OK] Verified required .jmo structure.", flush=True)
           except SystemExit:
               raise
@@ -262,14 +262,14 @@ jobs:
               print(f"::error::Verify failed ({type(exc).__name__}): {safe(exc)}", flush=True)
               sys.exit(1)
           PYEOF
-          OUT="dist/easySEM-${{ matrix.platform }}-jamovi${{ matrix.line }}.jmo"
+          OUT="dist/pathweave-${{ matrix.platform }}-jamovi${{ matrix.line }}.jmo"
           cp "$JMO" "$OUT"
           ls -lh dist/
 
       - name: Upload .jmo artifact
         uses: actions/upload-artifact@v4
         with:
-          name: easySEM-${{ matrix.platform }}-jamovi${{ matrix.line }}
+          name: pathweave-${{ matrix.platform }}-jamovi${{ matrix.line }}
           path: dist/*.jmo
           if-no-files-found: error
 
@@ -286,7 +286,7 @@ jobs:
       - name: Download all built .jmo artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: easySEM-*
+          pattern: pathweave-*
           merge-multiple: true
           path: release-assets
 
@@ -302,32 +302,34 @@ jobs:
           VERSION="$(awk '/^Version:/ { print $2 }' DESCRIPTION)"
           TAG="v${VERSION}"
           cat << 'EOF' > release_notes.md
-          ### easySEM 自動打包安裝檔（免裝 R、直接側載！）
+          ### pathweave installers
 
-          請依據你的電腦系統與 jamovi 版本（打開 jamovi → 右上角 `⋮` → `About` 查看版號）選擇對應檔案：
+          Pick the file for your system and jamovi version (jamovi → `⋮` → `About`).
+          請依電腦系統與 jamovi 版本選擇檔案。
 
           @@TABLE@@
 
-          #### 3 步驟安裝
-          1. 下載上方對應的 `.jmo` 檔案（**不用解壓縮**）。
-          2. 打開 **jamovi** → 右上角 **`+`（模組 Modules）** → **管理已安裝（Manage installed）** → **側載的模組（Sideload）** 分頁。
-          3. 按中央的**上傳圖示**，選擇下載好的 `.jmo` 檔，即可在上方選單看到 **easySEM**！
+          **Install / 安裝**
+          1. Download the `.jmo` file. Do not unzip it. 下載 `.jmo` 檔，不要解壓縮。
+          2. In jamovi: **Modules (+) → Manage installed → Sideload**. 在 jamovi 按「模組 (+) → 管理已安裝 → 側載的模組」。
+          3. Click the upload icon and select the file. 按上傳圖示，選擇檔案。
 
-          > 請勿直接雙擊 `.jmo`、把它拖進 jamovi 視窗，或用「檔案 → 開啟」，否則會顯示「無法辨識的檔案格式」。
+          Do not double-click the file or drag it into jamovi, or jamovi will report "Unrecognised file format".
+          請勿雙擊檔案或拖進 jamovi 視窗，否則會顯示「無法辨識的檔案格式」。
           EOF
           # List only the installers that were actually built
           {
-            echo "| 電腦 / jamovi 版本 | 下載檔案 |"
+            echo "| System / jamovi | File |"
             echo "| :--- | :--- |"
             for f in release-assets/*.jmo; do
               n="$(basename "$f")"
-              case "$n" in *macos-arm64*) os="macOS Apple Silicon" ;; *win-x64*) os="Windows (64-bit)" ;; *) os="其他" ;; esac
+              case "$n" in *macos-arm64*) os="macOS Apple Silicon" ;; *win-x64*) os="Windows (64-bit)" ;; *) os="Other" ;; esac
               case "$n" in *jamovi2.7*) jv="2.7.x" ;; *jamovi28*) jv="28.x" ;; *) jv="-" ;; esac
               echo "| **$os** + jamovi **$jv** | \`$n\` |"
             done
             if ! ls release-assets/*macos* >/dev/null 2>&1; then
               echo
-              echo "macOS 安裝檔目前尚未提供，請依 README 的「方式 B」從 R 安裝。"
+              echo "No macOS installer is available for this release. Install from source (see README). 此版本沒有 macOS 安裝檔，請依 README 從 R 安裝。"
             fi
           } > table.md
           sed -i -e '/@@TABLE@@/{r table.md' -e 'd}' release_notes.md
@@ -337,6 +339,6 @@ jobs:
           else
             gh release create "$TAG" release-assets/*.jmo \
               --target "$GITHUB_SHA" \
-              --title "easySEM ${TAG}" \
+              --title "pathweave ${TAG}" \
               --notes-file release_notes.md
           fi

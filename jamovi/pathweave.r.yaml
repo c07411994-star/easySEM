@@ -1,11 +1,11 @@
 ---
-name: easysem
-title: AMOS-Style Structural Equation Modeling
+name: pathweave
+title: Path Analysis & Structural Equation Modeling
 jrs: '1.1'
 
 items:
   - name: modelInfo
-    title: Notes for Model (AMOS Summary)
+    title: Model Information
     type: Html
     visible: true
 
@@ -15,7 +15,7 @@ items:
     visible: (showApa)
 
   - name: diagram
-    title: AMOS Path Diagram
+    title: Path Diagram
     type: Image
     width: 820
     height: 560
@@ -534,7 +534,7 @@ items:
         type: text
 
   - name: normalityTable
-    title: Assessment of Normality (AMOS Style Univariate)
+    title: Univariate Normality
     type: Table
     visible: (showNormality)
     columns:

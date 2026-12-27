@@ -1,4 +1,4 @@
-export(easysem)
+export(pathweave)
 importFrom(R6,R6Class)
 importFrom(lavaan,sem)
 importFrom(lavaan,parameterEstimates)

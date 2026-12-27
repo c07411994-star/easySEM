@@ -3,7 +3,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 .libPaths(c(args, .libPaths()))
 Sys.unsetenv("R_LIBS")
-suppressMessages(library(easySEM))
+suppressMessages(library(pathweave))
 cat("lavaan", as.character(packageVersion("lavaan")), "|", R.version.string, "| cores", parallel::detectCores(), "\n")
 
 d <- utils::read.csv("data/amos_demo.csv")
@@ -12,7 +12,7 @@ for (i in 1:4) d[[cn[i]]] <- d[[c("s1", "e1", "p1", "w1")[i]]]
 
 check <- function(vars) {
     # do.call: the generated wrapper treats a bare symbol in obsVars as a column name
-    r <- do.call(easySEM::easysem, list(
+    r <- do.call(pathweave::pathweave, list(
         data = d, obsVars = vars,
         paths = list(
             list(from = vars[1], to = vars[2], label = ""),

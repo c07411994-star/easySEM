@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Pure-R Psychometrics, Diagnostics, Mediation & APA 7th Summary
+# pathweave: Pure-R Psychometrics, Diagnostics, Mediation & APA 7th Summary
 # Zero extra dependencies beyond `lavaan` and base `stats`.
 # Covers:
 #   - Reliability & Convergent Validity: Cronbach's alpha, CR (Raykov's omega),

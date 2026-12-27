@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Multi-Group Measurement Invariance Engine
+# pathweave: Multi-Group Measurement Invariance Engine
 # Sequentially fits Configural -> Metric -> Scalar -> Strict models and
 # evaluates delta-chi-square, delta-CFI, and delta-RMSEA (Chen, 2007).
 # ==============================================================================

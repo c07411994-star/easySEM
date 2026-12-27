@@ -45,7 +45,7 @@ global.utils = {
     }
 };
 
-const events = require('../jamovi/js/easysem.events.js');
+const events = require('../jamovi/js/pathweave.events.js');
 
 function createHarness() {
     let customVarCalls = 0;
@@ -423,4 +423,4 @@ function createHarness() {
     console.log('[PASS] JS Test 8: onChange_structuralModels strips self-loops.');
 }
 
-console.log('\n=== ALL 8 easySEM JS EVENT TESTS PASSED (jus: 3.0)! ===');
+console.log('\n=== ALL 8 pathweave JS EVENT TESTS PASSED (jus: 3.0)! ===');

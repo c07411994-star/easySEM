@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Model Syntax Builder & Automatic Mediation Path Tracer
+# pathweave: Model Syntax Builder & Automatic Mediation Path Tracer
 # Converts native jamovi GUI inputs into clean lavaan syntax.
 # ==============================================================================
 

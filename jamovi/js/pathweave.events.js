@@ -179,10 +179,10 @@ const makeSet = function(arr) {
 const injectAmosCss = function() {
     if (typeof document === 'undefined' || !document.head)
         return;
-    if (document.getElementById('easysem-ui-fix'))
+    if (document.getElementById('pathweave-ui-fix'))
         return;
     const style = document.createElement('style');
-    style.id = 'easysem-ui-fix';
+    style.id = 'pathweave-ui-fix';
     style.textContent = [
         '.silky-option-list.multi-item.small-size,',
         '.silky-option-list.multi-item.normal-size,',
@@ -306,7 +306,7 @@ const uniqueStrings = function(arr) {
     return out;
 };
 
-// Exact same deterministic variable ordering used on the R backend (easysem.b.R):
+// Exact same deterministic variable ordering used on the R backend (pathweave.b.R):
 // modelVars = unique(activeLatents (with >=1 indicator) concat obsVars)
 const getModelState = function(ui, context) {
     let factorList = (ui && ui.factors) ? cloneVal(ui.factors.value(), [], context) : [];

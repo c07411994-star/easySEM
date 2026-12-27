@@ -1,0 +1,20 @@
+# pathweave 1.8.0
+
+- Renamed the package to pathweave. Statistical methods and results are unchanged.
+- Clear message naming the variables when a model variable has no data or no variation.
+- English documentation and a numerical validation report.
+
+# 1.7.0
+
+- Lean default output. The APA draft, covariances and variances, extra fit indices, parameter labels, and simple slopes of non-significant interactions are optional.
+
+# 1.6.2
+
+- Fixed: indirect effects through a mediator that is also a moderator were omitted, so the total effect equalled the direct effect.
+
+# 1.6.1
+
+- Fixed: parallel bootstrap failed on Windows inside jamovi.
+- Fixed: non-English variable names failed with lavaan 0.6-19.
+
+Earlier changes (in Chinese): [docs/CHANGELOG.zh-TW.md](docs/CHANGELOG.zh-TW.md)

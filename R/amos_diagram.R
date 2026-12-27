@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Pure R Grid AMOS-Style Path Diagram Renderer
+# pathweave: Pure R Grid AMOS-Style Path Diagram Renderer
 # Draws iconic AMOS diagrams (ovals for latents, rectangles for observed,
 # small e/d circles for residuals, straight regression/loading arrows,
 # curved double-headed covariance arcs, R^2 badges, and estimate labels)
@@ -239,7 +239,7 @@ amos_render_diagram <- function(state) {
     pe <- state$pe
     if (is.null(pe) || nrow(pe) == 0L) {
         grid::grid.text(
-            "Define at least one latent factor or structural path to display the AMOS Path Diagram.",
+            "Define at least one latent factor or structural path to display the path diagram.",
             gp = grid::gpar(col = pal$footer_col, fontsize = 11)
         )
         return(invisible(NULL))
@@ -561,7 +561,7 @@ amos_render_diagram <- function(state) {
     }
 
     # --- Header Title ---
-    title_txt <- "AMOS-Style Path Diagram"
+    title_txt <- "Path Diagram"
     if (!is.null(state$group_label) && nzchar(state$group_label)) {
         title_txt <- paste0(title_txt, " — Group: ", state$group_label)
     }

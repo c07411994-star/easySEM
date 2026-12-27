@@ -1,29 +1,19 @@
-Package: easySEM
+Package: pathweave
 Type: Package
-Title: AMOS-Style Structural Equation Modeling for jamovi
-Version: 1.7.0
+Title: Path Analysis and Structural Equation Modeling for jamovi
+Version: 1.8.0
 Date: 2026-12-27
 Author: Jing-Fu Lin
 Maintainer: Jing-Fu Lin <c07411994@gmail.com>
-Description: An AMOS-inspired Structural Equation Modeling (SEM) and
-    Confirmatory Factor Analysis (CFA) module for jamovi powered by lavaan.
-    Supports native GUI construction of latent variables, observed path models,
-    structural paths, one-step zero-jargon mediation (simple, parallel with
-    automatic mediator disturbance covariances, and serial chains with 1-click
-    bootstrap CIs and Zhao et al., 2010 classification), one-step zero-jargon
-    moderation (analysis-sample centering, exogenous latent-observed
-    covariances, product indicators, binary moderators, Bootstrap and
-    Delta-method simple slopes, group-specific multi-group probing, Hayes IMM
-    and dual-stage Model 58 conditional indirect effects, and interaction
-    plots), one-click control variables (auto dummy coding and exogenous latent
-    covariances), internal aliasing for variable names with spaces or symbols,
-    multi-core parallel bootstrap acceleration with reproducible iseed and
-    bounded in-memory model-fit caching, covariances,
-    CR/AVE/alpha/Fornell-Larcker/HTMT reliability and validity, AMOS-style
-    univariate and Mardia multivariate normality, Mahalanobis d-squared outlier
-    diagnostics, local residual misfit, multi-group measurement, structural,
-    and ordinal threshold invariance testing, modification indices, APA 7th
-    draft summaries, and pure-R AMOS-style path diagrams.
+Description: Point-and-click path analysis, confirmatory factor analysis, and
+    structural equation modeling for jamovi, estimated with lavaan. Mediation
+    (simple, parallel, serial), moderation (observed or latent product
+    indicators), and moderated mediation are specified by dragging variables,
+    with bootstrap confidence intervals, simple slopes, and the index of
+    moderated mediation. Also provides control variables with dummy coding,
+    reliability and validity (alpha, CR, AVE, Fornell-Larcker, HTMT),
+    multi-group invariance testing, normality and Mahalanobis outlier
+    diagnostics, and path diagrams.
 License: GPL (>= 3)
 Encoding: UTF-8
 Imports:

@@ -1,10 +1,10 @@
 # ==============================================================================
-# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.7.0
+# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.0
 # ==============================================================================
 
-easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
-    "easysemClass",
-    inherit = easysemBase,
+pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
+    "pathweaveClass",
+    inherit = pathweaveBase,
     private = list(
         .init = function() {
             ci_title <- paste0(self$options$ciLevel, "% CI")
@@ -402,7 +402,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 n_groups <- max(1L, length(group_labels))
             }
 
-            # Deterministic model_vars ordering matching jamovi/js/easysem.events.js:
+            # Deterministic model_vars ordering matching jamovi/js/pathweave.events.js:
             # active_latents (factors with >= 1 indicator) + obsVars
             active_latents <- character(0)
             orig_indicators <- character(0)
@@ -462,7 +462,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "easySEM — Editing Paused (Auto-Run Deferred)",
+                    "pathweave — Editing Paused (Auto-Run Deferred)",
                     paste0(
                         "<p style='margin:0;'>Estimation is paused while <b>Pause auto-run while editing model</b> is checked. ",
                         "Finish dragging latent indicators, structural paths, mediations, moderations, or control variables, then uncheck it to estimate the model.</p>"
@@ -530,11 +530,11 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "easySEM v1.7.0 — Quick Start",
+                    "pathweave v1.8.0 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
-                        "<li><b>1. Structural Paths &amp; Auto-Mediation (X &rarr; Y)</b>: Just drag predictors into each outcome (just like <i>pathj</i>). easySEM automatically detects <b>all simple, parallel, and serial multiple mediations</b>, adds parallel mediator covariances (M<sub>i</sub> &harr; M<sub>j</sub>), and offers 1-click multi-core Bootstrap CIs!</li>",
+                        "<li><b>1. Structural Paths &amp; Auto-Mediation (X &rarr; Y)</b>: Just drag predictors into each outcome (just like <i>pathj</i>). pathweave automatically detects <b>all simple, parallel, and serial multiple mediations</b>, adds parallel mediator covariances (M<sub>i</sub> &harr; M<sub>j</sub>), and offers 1-click multi-core Bootstrap CIs!</li>",
                         "<li><b>2. One-Step Moderation (X &rarr; Y by W)</b>: Drag X, Y, and W into the vertical card — auto-centers on the analysis sample &amp; creates X&times;W + Bootstrap/Delta Simple Slopes + Hayes IMM &amp; Dual-Stage (Model 58)!</li>",
                         "<li><b>3. Quick Mediation Shortcut (Optional)</b>: Prefer filling in X, M(1+), Y explicitly? Use the optional shortcut panel — both methods share the same engine.</li>",
                         "<li><b>Control Variables (Covariates)</b>: Drag demographic/control variables once — auto-applies to endogenous variables &amp; dummy-codes categories.</li>",
@@ -811,9 +811,20 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 fit_elapsed <- max(0, proc.time()[["elapsed"]] - t0)
 
                 if (is.null(fit)) {
+                    chk_vars <- intersect(orig_obs_vars, names(df_raw))
+                    no_data <- chk_vars[vapply(chk_vars, function(v) all(is.na(df_raw[[v]])), logical(1))]
+                    constant <- setdiff(chk_vars[vapply(chk_vars, function(v) {
+                        length(unique(stats::na.omit(df_raw[[v]]))) == 1L
+                    }, logical(1))], no_data)
+                    var_list <- function(v) paste(gsub("<", "&lt;", gsub("&", "&amp;", v, fixed = TRUE), fixed = TRUE), collapse = ", ")
+                    data_hint <- paste0(
+                        if (length(no_data) > 0L) paste0("<p style='margin:0 0 6px 0;'><b>No data in:</b> ", var_list(no_data), ". Check that these columns contain values and that no filter excludes every row.</p>") else "",
+                        if (length(constant) > 0L) paste0("<p style='margin:0 0 6px 0;'><b>No variation in:</b> ", var_list(constant), ". Every case has the same value, so these variables cannot be modelled.</p>") else ""
+                    )
                     self$results$modelInfo$setContent(private$.formatHtmlNotice(
                         "Model Estimation Error",
                         paste0(
+                            data_hint,
                             "<p style='margin:0;'><code>lavaan</code> could not estimate the model:</p>",
                             "<pre style='margin:6px 0 0 0; white-space:pre-wrap; font-size:12px;'>",
                             if (!is.null(err_msg)) err_msg else "Unknown estimation error",
@@ -1021,7 +1032,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
             }
 
             self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                "Notes for Model (AMOS Summary)",
+                "Model Information",
                 info_html,
                 tone = if (!converged || nrow(neg_vars) > 0L) "warn" else "ok"
             ))
@@ -1433,7 +1444,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 } else {
                     self$results$indirectTable$setNote(
                         "deltaNote",
-                        "Delta-method SEs shown. For AMOS-style mediation testing, check 'Use Bootstrap CIs (Multi-Core)' under 1. Structural Paths & Auto-Mediation (or switch SE to Bootstrap under 6. Estimation & Bootstrap)."
+                        "Delta-method SEs shown. For bootstrap mediation tests, check 'Use Bootstrap CIs (Multi-Core)' under 1. Structural Paths & Auto-Mediation (or switch SE to Bootstrap under 6. Estimation & Bootstrap)."
                     )
                 }
                 # Fix #10: Clearly state which moderator level W conditional indirect effects reflect
@@ -1710,7 +1721,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     }
                     self$results$outliersTable$setNote(
                         "mahalNote",
-                        "Computed on complete cases (original indicators). p₁ is the chi-square tail probability; p₂ is the AMOS order-statistic probability."
+                        "Computed on complete cases (original indicators). p₁ is the chi-square tail probability; p₂ is the order-statistic probability."
                     )
                 }
             }

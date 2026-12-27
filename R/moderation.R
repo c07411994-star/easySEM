@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Zero-Jargon One-Step Moderation Engine (v1.2.0)
+# pathweave: Zero-Jargon One-Step Moderation Engine (v1.2.0)
 # Pure R + lavaan + grid (zero extra dependencies).
 #
 # Users only specify:  (Predictor X, Outcome Y, Moderator W)
