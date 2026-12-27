@@ -1,7 +1,7 @@
 # Smoke test run by build-jmo.yml inside jamovi's own bundled R, against the built .jmo.
 # Library paths are set for this session only, as jamovi does, so PSOCK workers must be told about them.
 args <- commandArgs(trailingOnly = TRUE)
-.libPaths(c(args[1L], args[2L], .libPaths()))
+.libPaths(c(args, .libPaths()))
 Sys.unsetenv("R_LIBS")
 suppressMessages(library(easySEM))
 cat("lavaan", as.character(packageVersion("lavaan")), "|", R.version.string, "| cores", parallel::detectCores(), "\n")

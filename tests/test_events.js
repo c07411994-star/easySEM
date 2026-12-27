@@ -190,9 +190,9 @@ function createHarness() {
     h.state.obsVars = ['x1', 'm1', 'y1'];
     h.call('onObsVarsChanged');
 
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), ['x1', 'm1', 'y1']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), ['x1', 'm1', 'y1']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), ['x1', 'm1', 'y1']);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), [['x1'], ['m1'], ['y1']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), [['x1'], ['m1'], ['y1']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), [['x1'], ['m1'], ['y1']]);
     assert.deepStrictEqual(global.utils.itemsToValues(h.state.covSupplier), ['x1', 'm1', 'y1']);
     assert.strictEqual(h.state.structuralModels.length, 3);
     assert.deepStrictEqual(h.getStructuralLabels(), ['Outcome: x1 ←', 'Outcome: m1 ←', 'Outcome: y1 ←']);
@@ -220,9 +220,9 @@ function createHarness() {
     h.call('onFactorChanged');
 
     assert.strictEqual(h.getCustomVarCalls(), callsBefore + 1, 'setCustomVariables called once on activeLatents change');
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), ['F1', 'F2', 'Y']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), ['F1', 'F2', 'Y']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), ['F1', 'F2', 'Y', 'Group']);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), [['F1'], ['F2'], ['Y']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), [['F1'], ['F2'], ['Y']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), [['F1'], ['F2'], ['Y'], ['Group']]);
     assert.deepStrictEqual(global.utils.itemsToValues(h.state.covSupplier), ['F1', 'F2', 'Y', 'x1', 'x2', 'm1', 'm2']);
     assert.deepStrictEqual(h.state.structuralModels, [[], [], [['F1']]], 'New latent F2 must start empty and Y must keep F1');
     assert.deepStrictEqual(h.getStructuralLabels(), ['Outcome: F1 ←', 'Outcome: F2 ←', 'Outcome: Y ←']);
@@ -267,8 +267,8 @@ function createHarness() {
     h.state.factors[0].label = 'Support';
     h.call('onFactorNameChange');
 
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), ['Support', 'M1', 'Y', 'W']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), ['Support', 'M1', 'Y', 'W']);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), [['Support'], ['M1'], ['Y'], ['W']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), [['Support'], ['M1'], ['Y'], ['W']]);
     // structuralModels: Support keeps its predictor ['W'], M1 keeps ['Support'], Y keeps ['Support', 'M1']
     assert.deepStrictEqual(h.state.structuralModels, [[['W']], [['Support']], [['Support'], ['M1']], []]);
     assert.deepStrictEqual(h.state.mediations, [
@@ -359,9 +359,9 @@ function createHarness() {
     h.state.obsVars = ['x1', 'm2', 'y1', 'w1'];
     h.call('onObsVarsChanged');
 
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), ['x1', 'm2', 'y1', 'w1']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), ['x1', 'm2', 'y1', 'w1']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), ['x1', 'm2', 'y1', 'w1']);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.pathSupplier), [['x1'], ['m2'], ['y1'], ['w1']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), [['x1'], ['m2'], ['y1'], ['w1']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), [['x1'], ['m2'], ['y1'], ['w1']]);
     assert.deepStrictEqual(global.utils.itemsToValues(h.state.covSupplier), ['x1', 'm2', 'y1', 'w1']);
     assert.deepStrictEqual(h.state.structuralModels, [[], [['x1']], [['x1']], []], 'm1 stripped from structuralModels');
     assert.deepStrictEqual(h.state.mediations, [
@@ -407,8 +407,8 @@ function createHarness() {
     assert.strictEqual(h.getCustomVarCalls(), customCallsBefore, 'onMedAdded/onModAdded must NOT invoke setCustomVariables');
     assert.strictEqual(h.getMedSupplierSetCalls(), medSupBefore + 1, 'medSupplier populated once when empty');
     assert.strictEqual(h.getModSupplierSetCalls(), modSupBefore + 1, 'modSupplier populated once when empty');
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), ['x1', 'm1', 'y1']);
-    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), ['x1', 'm1', 'y1']);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.medSupplier), [['x1'], ['m1'], ['y1']]);
+    assert.deepStrictEqual(global.utils.itemsToValues(h.state.modSupplier), [['x1'], ['m1'], ['y1']]);
     console.log('[PASS] JS Test 7: onMedAdded / onModAdded avoid redundant syncAll() on 3x column emission.');
 }
 

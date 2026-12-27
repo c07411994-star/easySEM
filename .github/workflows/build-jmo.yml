@@ -182,15 +182,17 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             OUT="$(cygpath -m "$OUT")"
             RSCRIPT="$JAMOVI_HOME/Frameworks/R/bin/x64/Rscript.exe"
-            BASE_LIB="$JAMOVI_HOME/Resources/modules/base/R"
+            MODS="$JAMOVI_HOME/Resources/modules"
           else
             R_RES="$JAMOVI_HOME/Contents/Frameworks/R.framework/Versions/Current/Resources"
             export RHOME="$R_RES"
             RSCRIPT="$R_RES/bin/Rscript"
-            BASE_LIB="$JAMOVI_HOME/Contents/Resources/modules/base/R"
+            MODS="$JAMOVI_HOME/Contents/Resources/modules"
           fi
-          unzip -q "$JMO" -d "$OUT"
-          "$RSCRIPT" tests/smoke_jamovi.R "$OUT/easySEM/R" "$BASE_LIB"
+          PY="$(command -v python3 || command -v python)"
+          "$PY" -m zipfile -e "$JMO" "$OUT"
+          # Same library order as jamovi's engine: the module, then jmv, then base
+          "$RSCRIPT" tests/smoke_jamovi.R "$OUT/easySEM/R" "$MODS/jmv/R" "$MODS/base/R"
 
       - name: Verify and rename .jmo artifact
         shell: bash
