@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.6.0
+# easySEM: Main jamovi Analysis Implementation (R6 Class) — v1.6.1
 # ==============================================================================
 
 easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -197,7 +197,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
             custom_syntax_work <- aliased$custom_syntax
             alias_map          <- aliased$alias_map
             if (isTRUE(alias_map$has_aliases)) {
-                notes <- c(notes, "Variable names containing spaces, hyphens, or special symbols were internally aliased for lavaan compatibility (all tables, summaries, and diagrams display original names).")
+                notes <- c(notes, "Variable names containing spaces, hyphens, special symbols, or non-English characters were internally aliased for lavaan compatibility (all tables, summaries, and diagrams display original names).")
             }
 
             # 1. One-Step Mediation Preparation (X -> M -> Y, parallel M1 ~~ M2, binary X coding)
@@ -527,7 +527,7 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "easySEM v1.6.0 — Quick Start",
+                    "easySEM v1.6.1 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
@@ -739,6 +739,14 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     NULL
                 })
 
+                boot_failed <- function(f) {
+                    !is.null(f) && isTRUE(lavaan::lavInspect(f, "converged")) && !amos_has_boot_draws(f)
+                }
+                if (identical(se_opt, "bootstrap") && !identical(par_cfg$parallel, "no") && boot_failed(fit)) {
+                    err_msg <- "parallel workers returned no bootstrap draws"
+                    fit <- NULL
+                }
+
                 if (is.null(fit) && identical(se_opt, "bootstrap") && !identical(par_cfg$parallel, "no")) {
                     par_err_msg <- if (!is.null(err_msg)) err_msg else "unknown parallel error"
                     warn_msgs <- character(0)
@@ -769,6 +777,32 @@ easysemClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         )
                         notes <- c(notes, fallback_note)
                     }
+                }
+
+                # Bootstrap unusable (or model not converged): report analytic SEs instead of stopping
+                if (identical(se_opt, "bootstrap") && !is.null(fit) && !amos_has_boot_draws(fit)) {
+                    lav_args_std <- lav_args
+                    lav_args_std[c("se", "bootstrap", "parallel", "ncpus", "iseed")] <- NULL
+                    fit <- tryCatch(
+                        withCallingHandlers(
+                            amos_call_lavaan_sem(lav_args_std),
+                            warning = function(w) {
+                                warn_msgs <<- c(warn_msgs, conditionMessage(w))
+                                invokeRestart("muffleWarning")
+                            }
+                        ),
+                        error = function(e) {
+                            err_msg <<- conditionMessage(e)
+                            NULL
+                        }
+                    )
+                    se_opt <- "default"
+                    allow_cache <- FALSE
+                    notes <- notes[!grepl("^Mediation bootstrap enabled", notes)]
+                    notes <- c(notes, paste0(
+                        "<b>Bootstrap failed:</b> no usable bootstrap draws were obtained, so SEs, p values, and CIs ",
+                        "below are NOT bootstrapped (standard analytic SEs are shown)."
+                    ))
                 }
 
                 fit_elapsed <- max(0, proc.time()[["elapsed"]] - t0)

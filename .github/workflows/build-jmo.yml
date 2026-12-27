@@ -173,6 +173,25 @@ jobs:
             exit 1
           fi
 
+      - name: Smoke test in jamovi's own R
+        shell: bash
+        run: |
+          JMO="$(find . -maxdepth 2 -name '*.jmo' -type f | head -1)"
+          OUT="$RUNNER_TEMP/smoke"
+          rm -rf "$OUT" && mkdir -p "$OUT"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            OUT="$(cygpath -m "$OUT")"
+            RSCRIPT="$JAMOVI_HOME/Frameworks/R/bin/x64/Rscript.exe"
+            BASE_LIB="$JAMOVI_HOME/Resources/modules/base/R"
+          else
+            R_RES="$JAMOVI_HOME/Contents/Frameworks/R.framework/Versions/Current/Resources"
+            export RHOME="$R_RES"
+            RSCRIPT="$R_RES/bin/Rscript"
+            BASE_LIB="$JAMOVI_HOME/Contents/Resources/modules/base/R"
+          fi
+          unzip -q "$JMO" -d "$OUT"
+          "$RSCRIPT" tests/smoke_jamovi.R "$OUT/easySEM/R" "$BASE_LIB"
+
       - name: Verify and rename .jmo artifact
         shell: bash
         env:

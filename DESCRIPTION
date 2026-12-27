@@ -1,8 +1,8 @@
 Package: easySEM
 Type: Package
 Title: AMOS-Style Structural Equation Modeling for jamovi
-Version: 1.6.0
-Date: 2026-12-24
+Version: 1.6.1
+Date: 2026-12-27
 Author: Jing-Fu Lin
 Maintainer: Jing-Fu Lin <c07411994@gmail.com>
 Description: An AMOS-inspired Structural Equation Modeling (SEM) and

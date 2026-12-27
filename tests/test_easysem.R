@@ -1,5 +1,5 @@
 # ==============================================================================
-# easySEM v1.6.0: Comprehensive Verification Test Suite (run with R + lavaan)
+# easySEM v1.6.1: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -807,6 +807,38 @@ stopifnot(is.na(amos_classify_mediation(mk_15(.2, .1, .3), mk_15(.01, -.1, .1), 
 stopifnot(is.finite(amos_classify_mediation(mk_15(.2, .1, .3), mk_15(.1, .05, .2), mk_15(.3, .1, .5), ci_used = TRUE)$pct_mediated))
 cat("  [15d] OK\n[PASS] Test 15 passed.\n")
 
+cat("\n[Test 16] v1.6.1 checks (parallel bootstrap library paths, missing-draw detection)...\n")
+args_16 <- list(model = "s2 ~ s1\ns3 ~ s2 + s1", data = demo_df, se = "bootstrap", bootstrap = 30L)
+f_16 <- suppressWarnings(amos_call_lavaan_sem(args_16))
+stopifnot(amos_has_boot_draws(f_16))
+f_16_empty <- f_16
+f_16_empty@boot <- list()
+stopifnot(!amos_has_boot_draws(f_16_empty))
+if (isTRUE(parallel::detectCores() >= 3L)) {
+    # A library known only to this session must still reach the PSOCK workers
+    env_16 <- Sys.getenv("R_LIBS", unset = NA_character_)
+    lib_16 <- dirname(getNamespaceInfo(asNamespace("lavaan"), "path"))
+    old_16 <- .libPaths()
+    .libPaths(unique(c(lib_16, old_16)))
+    Sys.unsetenv("R_LIBS")
+    f_16_par <- suppressWarnings(amos_call_lavaan_sem(c(args_16, list(parallel = "snow", ncpus = 2L, iseed = 1L))))
+    stopifnot(amos_has_boot_draws(f_16_par), !nzchar(Sys.getenv("R_LIBS")))
+    if (!is.na(env_16)) Sys.setenv(R_LIBS = env_16)
+    .libPaths(old_16)
+    cat("  [16] snow workers OK\n")
+} else {
+    cat("  [16] snow workers SKIPPED (fewer than 3 cores)\n")
+}
+# Non-ASCII names are always aliased, also when typed without backticks in custom syntax
+al_16 <- amos_alias_model_inputs(
+    df_raw = data.frame("壓力" = 1:3, "壓力源" = 3:1, y = 1:3, check.names = FALSE),
+    paths = list(list(from = "壓力", to = "y"), list(from = "壓力源", to = "y")),
+    custom_syntax = "壓力 ~~ 壓力源\ny ~ `壓力`"
+)
+stopifnot(all(grepl("^[A-Za-z0-9_.]+$", names(al_16$df))), !grepl("[^ -~\n]", al_16$custom_syntax, perl = TRUE))
+stopifnot(length(unique(names(al_16$df))) == 3L, amos_is_lavaan_id("a.b_1"), !amos_is_lavaan_id("_x"), !amos_is_lavaan_id("é1"))
+cat("[PASS] Test 16 passed.\n")
+
 cat("\n[Test 10] Real jmvcore End-to-End Integration...\n")
 has_jmv <- requireNamespace("jmvcore", quietly = TRUE)
 has_pkg <- requireNamespace("easySEM", quietly = TRUE)
@@ -1471,7 +1503,7 @@ if (has_jmv && has_pkg) {
     stopifnot(any(res_14i_lat$reliabilityTable$asDF$latent == "Latent X-1"))
     cat("  [14i] OK\n")
 
-    cat("[PASS] Test 14 passed.\n\n=== ALL 15 easySEM v1.6.0 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 14 passed.\n\n=== ALL 16 easySEM v1.6.1 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 (jmvcore integration) skipped (jmvcore or installed easySEM package not available locally).\n")
 }

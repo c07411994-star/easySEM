@@ -29,8 +29,9 @@ amos_is_lavaan_id <- function(nm) {
         "NA_integer_", "NA_real_", "NA_complex_", "NA_character_"
     )
     if (s %in% reserved) return(FALSE)
-    # Bare Unicode letters/digits/underscore/dot are accepted by lavaan natively
-    grepl("^[_.[:alpha:]][_.[:alnum:]]*$", s)
+    # ASCII only: whether lavaan accepts bare CJK/accented names depends on its version and the
+    # OS locale (e.g., 0.6-19 stops with "unexpected character"), so those names are aliased.
+    grepl("^(?:[A-Za-z]|\\.(?![0-9]))[A-Za-z0-9_.]*$", s, perl = TRUE)
 }
 
 #' Build a collision-free bidirectional alias map for non-identifier variable names
@@ -93,7 +94,7 @@ amos_apply_alias_vec <- function(vec, orig_to_alias) {
 #' Alias all non-identifier variable/factor names across model inputs for lavaan
 #'
 #' Handles names containing spaces, hyphens, parentheses, or leading digits
-#' (e.g., "BO total", "TI-6") without touching bare Unicode/CJK identifiers.
+#' (e.g., "BO total", "TI-6") and any non-ASCII name (e.g., Chinese or accented letters).
 #'
 #' @return List of aliased inputs plus alias_map
 amos_alias_model_inputs <- function(
@@ -237,6 +238,13 @@ amos_alias_model_inputs <- function(
             quoted <- paste0("`", ok, "`")
             if (grepl(quoted, syn_out, fixed = TRUE)) {
                 syn_out <- gsub(quoted, as.character(o2a[[ok]]), syn_out, fixed = TRUE)
+            }
+            # Non-ASCII names that are otherwise valid identifiers may be typed without backticks
+            if (grepl("^[_.\\p{L}][_.\\p{L}\\p{M}\\p{N}]*$", enc2utf8(ok), perl = TRUE)) {
+                syn_out <- gsub(
+                    paste0("(?<![_.\\p{L}\\p{N}])", gsub(".", "\\.", enc2utf8(ok), fixed = TRUE), "(?![_.\\p{L}\\p{M}\\p{N}])"),
+                    as.character(o2a[[ok]]), enc2utf8(syn_out), perl = TRUE
+                )
             }
         }
     }

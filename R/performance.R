@@ -142,7 +142,28 @@ amos_fit_cache_set <- function(key_obj, payload, max_entries = 2L) {
 #' @param args Named list of arguments for lavaan::sem
 #' @return Fitted lavaan object
 amos_call_lavaan_sem <- function(args) {
+    if (identical(args$parallel, "snow")) {
+        # PSOCK workers are new R processes: they do not inherit .libPaths(), so inside jamovi
+        # they cannot find its bundled lavaan. Pass the library paths through R_LIBS.
+        old_libs <- Sys.getenv("R_LIBS", unset = NA_character_)
+        on.exit({
+            if (is.na(old_libs)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old_libs)
+        }, add = TRUE)
+        lav_lib <- dirname(getNamespaceInfo(asNamespace("lavaan"), "path"))
+        Sys.setenv(R_LIBS = paste(unique(c(lav_lib, .libPaths())), collapse = .Platform$path.sep))
+    }
     do.call("sem", args, envir = asNamespace("lavaan"))
+}
+
+#' Check that a bootstrap fit really contains bootstrap draws
+#'
+#' lavaan wraps the bootstrap in try(): when it fails, sem() still returns a fit (with only a
+#' warning) and parameterEstimates() then stops with "!is.null(tmp.boot) is not TRUE".
+#'
+#' @param fit Fitted lavaan object
+#' @return TRUE when at least two usable draws are stored
+amos_has_boot_draws <- function(fit) {
+    !is.null(amos_extract_boot_draws(fit))
 }
 
 #' Extract valid bootstrap coefficient draws matrix from a fitted lavaan object

@@ -1,12 +1,12 @@
 ---
 title: easySEM
 name: easySEM
-version: 1.6.0
+version: 1.6.1
 jms: '1.0'
 authors:
   - Jing-Fu Lin
 maintainer: Jing-Fu Lin <c07411994@gmail.com>
-date: '2026-12-24'
+date: '2026-12-27'
 type: R
 description: >-
   AMOS-style Structural Equation Modeling (SEM), Path Analysis, and
