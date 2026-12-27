@@ -127,11 +127,11 @@
 
 ## 安裝方式
 
-### 方式 A（Windows）：直接下載打包好的 `.jmo` 側載（免裝 R！）
+### 方式 A：直接下載打包好的 `.jmo` 側載（免裝 R！）
 1. 前往 [**GitHub Releases 最新版本下載頁**](https://github.com/c07411994-star/easySEM/releases/latest)。
 2. 打開 jamovi → 右上角 `⋮` → `About` 查看版號，並下載對應的 `.jmo` 檔（**不用解壓縮**）：
    - **Windows 64-bit**：`easySEM-win-x64-jamovi2.7.jmo`（jamovi 2.7.x）或 `easySEM-win-x64-jamovi28.jmo`（jamovi 28.x）
-   - **macOS**：目前尚未提供打包好的安裝檔，請改用下方的方式 B。
+   - **macOS Apple Silicon**：若 Release 頁面列有對應版本的 `macos-arm64` 檔即可直接使用；沒有的話請改用下方的方式 B。
 3. 打開 **jamovi** → 右上角 **`+`（模組 Modules）** → **管理已安裝（Manage installed）** → **側載的模組（Sideload）** 分頁 → 按中央的**上傳圖示** → 選擇 `.jmo` 檔。
 
 > 請勿直接雙擊 `.jmo`、把它拖進 jamovi 視窗，或用「檔案 → 開啟」。這樣 jamovi 會把它當成資料檔，並顯示「無法辨識的檔案格式（Unrecognised file format）」。
