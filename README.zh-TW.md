@@ -90,7 +90,7 @@ source("build_module.R")
 ## 快速操作範例
 
 1. 開啟 `data/amos_demo.csv`。
-2. 在 **Latent Variables** 建立 `Support`、`Engagement`、`Performance`、`Autonomy`，拖入對應題項（`s1–s4`、`e1–e4`、`p1–p4`、`w1–w3`）；若做純觀察變項路徑分析，則直接將欄位拖進 **Observed Variables**。
+2. 在 **Latent Variables** 建立 `Support`、`Engagement`、`Performance`、`Autonomy`，拖入對應題項（`s1–s4`、`e1–e4`、`p1–p4`、`w1–w3`）。題項請依此順序放入，因為每個因素的第一題決定量尺；順序不同時，交互作用的 B 會隨量尺改變；若做純觀察變項路徑分析，則直接將欄位拖進 **Observed Variables**。
 3. 展開 **3. Quick Mediation Shortcut (Optional)**，按 **`+ Add Mediation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Performance`（可勾選 **`Use Bootstrap CIs (Multi-Core)`**）。
 4. 把 `Age` 與 `Edu` 拖進 **`Control Variables`** — 系統立刻自動控制 `Engagement` 與 `Performance`（含 `Edu` 自動虛擬編碼及與 `Support` 的共變關係）。
 5. 展開 **2. One-Step Moderation (`X → Y by W`)**，按 **`+ Add Moderation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Autonomy`。

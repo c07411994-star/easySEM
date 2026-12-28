@@ -1,4 +1,9 @@
-# pathweave 1.8.1
+# pathweave 1.8.2
+
+- Fixed: jamovi imports whole-number columns with fewer than 50 distinct values as Nominal. Such columns (ages, sum scores) were left out as controls when they had more than 10 values, refused as moderators and in the mediation shortcut, and entered as level codes instead of their values elsewhere. They are now used as numbers. Controls with 10 or fewer values are still dummy-coded unless set to Continuous.
+- Fixed loadings show a blank instead of NaN for z and p.
+
+# 1.8.1
 
 - Fixed: numeric two-value moderators (such as 0/1) were probed at the mean and +/- 1 SD instead of at their two values. This affected simple slopes and conditional indirect effects, but not the interaction test or the index of moderated mediation. Moderators stored as text or factors were already correct.
 - Added a comparison with published PROCESS, Mplus, and lavaan results.

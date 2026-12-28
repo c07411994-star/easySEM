@@ -26,7 +26,7 @@ By default only the results that are usually reported are shown. Further tables 
 
 In jamovi, open **≡ → Open → Data Library → pathweave → Organizational Survey (simulated)**. The data have 300 simulated cases.
 
-1. **Latent Variables**: add `Support` (s1-s4), `Engagement` (e1-e4), `Performance` (p1-p4), and `Autonomy` (w1-w3).
+1. **Latent Variables**: add `Support` (s1-s4), `Engagement` (e1-e4), `Performance` (p1-p4), and `Autonomy` (w1-w3). Keep the items in this order, because the first item of each factor sets its scale.
 2. **Control Variables**: add `Age` and `Edu`.
 3. **1. Structural Paths**: drag `Support` into the `Engagement` box, then `Support` and `Engagement` into the `Performance` box.
 4. **2. One-Step Moderation**: click **+ Add Moderation** and set X = `Support`, Y = `Engagement`, W = `Autonomy`.
@@ -39,6 +39,8 @@ Expected results (ML, default settings):
 | Support × Autonomy → Engagement | B = 0.264, p < .001 |
 | Support → Engagement → Performance | B = 0.324, 95% CI [0.212, 0.436] |
 | Index of moderated mediation | 0.140, 95% CI [0.069, 0.211] |
+
+With another item order, B for the interaction and its index change with the scale (for example, B = 0.421 when `w3` comes first). The latent product indicators are also paired differently, so fit and standardized estimates change slightly.
 
 For bootstrap intervals, tick **Use Bootstrap CIs (Multi-Core)** under section 1.
 

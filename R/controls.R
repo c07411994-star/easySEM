@@ -239,7 +239,7 @@ amos_prepare_controls <- function(
             if (length(lvls) > 10L) {
                 notes <- c(notes, paste0(
                     "Control variable '", v_disp, "' has ", length(lvls),
-                    " categories (> 10). Skipping to prevent over-parameterizing the SEM model."
+                    " text categories (more than 10), so it was left out of the model."
                 ))
                 next
             }
@@ -357,4 +357,41 @@ amos_prepare_controls <- function(
         ctrl_display_map = ctrl_display_map,
         notes = unique(notes)
     )
+}
+
+#' Helper: restore numbers that jamovi delivers as factors
+#'
+#' jamovi imports whole-number columns with fewer than 50 distinct values as Nominal, so ages,
+#' sum scores, and Likert items arrive as factors. Columns whose levels are all numbers are
+#' returned to those numbers. Left as factors: two-level columns, controls with 10 or fewer
+#' levels (dummy-coded), and, with ordinal estimation, the columns in `endo`.
+#' @return List(data, notes)
+amos_restore_numeric <- function(df, controls = character(0), indicators = character(0),
+                                 endo = character(0), skip = character(0), treat_ordered = FALSE) {
+    notes <- character(0)
+    for (v in setdiff(names(df), skip)) {
+        raw <- df[[v]]
+        if (!is.factor(raw)) next
+        if (isTRUE(treat_ordered) && v %in% c(indicators, endo)) next
+        used <- levels(droplevels(raw))
+        if (length(used) <= 2L && !(v %in% indicators)) next
+        is_ctrl <- v %in% controls
+        if (is_ctrl && length(used) <= 10L) next
+
+        codes <- suppressWarnings(as.numeric(levels(raw)))
+        if (anyNA(codes[levels(raw) %in% used])) {
+            # Labelled items: use the underlying values that jamovi supplies
+            vals <- attr(raw, "values", exact = TRUE)
+            if (!(v %in% indicators) || !is.numeric(vals) || length(vals) != nlevels(raw)) next
+            codes <- as.numeric(vals)
+        }
+        df[[v]] <- codes[as.integer(raw)]
+        if (is_ctrl) {
+            notes <- c(notes, paste0(
+                "Control variable '", v, "' is set to Nominal or Ordinal but holds ", length(used),
+                " different numbers, so it was entered as a continuous control."
+            ))
+        }
+    }
+    list(data = df, notes = notes)
 }

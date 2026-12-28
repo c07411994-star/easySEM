@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.1
+# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.2
 # ==============================================================================
 
 pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -433,6 +433,21 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 df_raw[[group_var]] <- as.factor(df_raw[[group_var]])
             }
 
+            # Whole numbers that jamovi imported as Nominal become numbers again
+            pick <- function(lst, keys) unique(trimws(as.character(unlist(
+                lapply(lst, function(z) z[keys]), use.names = FALSE
+            ))))
+            restored <- amos_restore_numeric(
+                df_raw,
+                controls      = as.character(unlist(opts$controlVars, use.names = FALSE)),
+                indicators    = pick(opts$factors, "vars"),
+                endo          = c(pick(merged_paths, "to"), pick(opts$mediations, c("mediator", "outcome")),
+                                  pick(opts$moderations, "outcome")),
+                skip          = if (has_group) group_var else character(0),
+                treat_ordered = isTRUE(opts$treatOrdered)
+            )
+            df_raw <- restored$data
+
             # Resolve effective estimator/missing up front so moderation centering matches analysis sample
             est_cfg <- private$.resolveEstimatorMissing(opts)
             estimator <- est_cfg$estimator
@@ -498,7 +513,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
             has_group       <- pipe$has_group
             n_groups        <- pipe$n_groups
             group_labels    <- pipe$group_labels
-            notes           <- c(est_cfg$notes, pipe$notes)
+            notes           <- c(est_cfg$notes, restored$notes, pipe$notes)
 
             # Collect ORIGINAL unaliased observed variable names for Normality / Outliers tables
             raw_path_vars <- if (length(merged_paths) > 0L) {
@@ -530,7 +545,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "pathweave v1.8.1 — Quick Start",
+                    "pathweave v1.8.2 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
@@ -1167,8 +1182,8 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                             indicator = disp_v(ld$rhs[i]),
                             est = ld$est[i],
                             se = ld$se[i],
-                            z = ld$z[i],
-                            pvalue = ld$pvalue[i],
+                            z = if (is.finite(ld$z[i])) ld$z[i] else "",
+                            pvalue = if (is.finite(ld$pvalue[i])) ld$pvalue[i] else "",
                             ci_lower = ld$ci.lower[i],
                             ci_upper = ld$ci.upper[i],
                             std_all = ld$std.all[i],
@@ -1454,7 +1469,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         self$results$indirectTable$setNote(
                             "modCenterNote",
                             paste0(
-                                "Note: Mean-centering is OFF; conditional direct/indirect effects involving moderated path(s) are evaluated at W = 0 (raw scale of ",
+                                "Mean-centering is OFF; conditional direct/indirect effects involving moderated path(s) are evaluated at W = 0 (raw scale of ",
                                 mod_w_disp, "), NOT at Mean(W)."
                             )
                         )
@@ -1462,7 +1477,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         self$results$indirectTable$setNote(
                             "modCenterNote",
                             paste0(
-                                "Note: Predictors/moderators are mean-centered; main/indirect effects on moderated paths are evaluated at Mean(W) (centered ",
+                                "Predictors/moderators are mean-centered; main/indirect effects on moderated paths are evaluated at Mean(W) (centered ",
                                 mod_w_disp, " = 0)."
                             )
                         )

@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave v1.8.1: Comprehensive Verification Test Suite (run with R + lavaan)
+# pathweave v1.8.2: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1569,7 +1569,59 @@ if (has_jmv && has_pkg) {
         stopifnot(nrow(r_17) == 2L, max(abs(r_17$slope - ref_17)) < 1e-5)
     }
     cat("  [17b] OK\n")
-    cat("[PASS] Test 17 passed.\n\n=== ALL 17 pathweave v1.8.1 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 17 passed.\n")
+
+    cat("\n[Test 18] Whole numbers that jamovi imports as Nominal...\n")
+    # Same rule as jamovi's importer: integer columns with < 50 distinct values become Nominal
+    as_jamovi <- function(d) {
+        for (v in names(d)) if (is.numeric(d[[v]]) && all(d[[v]] %% 1 == 0, na.rm = TRUE)) {
+            u <- sort(unique(stats::na.omit(d[[v]])))
+            if (length(u) < 50L) {
+                d[[v]] <- factor(d[[v]], levels = u)
+                attr(d[[v]], "values") <- as.integer(u)
+            }
+        }
+        d
+    }
+    same_18 <- function(a, b) {
+        for (tb in c("fitTable", "regressionsTable", "simpleSlopesTable", "indirectTable", "reliabilityTable", "normalityTable")) {
+            x <- a[[tb]]$asDF; y <- b[[tb]]$asDF
+            stopifnot(identical(dim(x), dim(y)))
+            for (k in names(x)[vapply(x, is.numeric, logical(1))]) stopifnot(isTRUE(all.equal(x[[k]], y[[k]], tolerance = 1e-6)))
+        }
+    }
+    both_18 <- function(d, ...) {
+        a <- pathweave_full(data = d, ...); b <- pathweave_full(data = as_jamovi(d), ...)
+        stopifnot(a$fitTable$rowCount == 1L); same_18(a, b); list(a, b)
+    }
+    # 18a. README example: Age must stay in the model
+    f_18 <- list(list(label = "Support", vars = paste0("s", 1:4)), list(label = "Engagement", vars = paste0("e", 1:4)),
+                 list(label = "Performance", vars = paste0("p", 1:4)), list(label = "Autonomy", vars = paste0("w", 1:3)))
+    stopifnot(is.factor(as_jamovi(demo_df)$Age))
+    r_18 <- both_18(demo_df, factors = f_18, controlVars = c("Age", "Edu"),
+        structuralModels = list(list(), list(list("Support")), list(list("Support"), list("Engagement")), list()),
+        moderations = list(list(predictor = list("Support"), outcome = list("Engagement"), moderator = list("Autonomy"))))
+    ft_18 <- r_18[[2]]$fitTable$asDF
+    stopifnot(ft_18$df == 169, abs(ft_18$chisq - 324.694) < 0.01)
+    stopifnot(grepl("entered as a continuous control", r_18[[2]]$modelInfo$content))
+    # 18b. Whole-number scores as X, M, W, Y, with gaps between values
+    set.seed(18); n_18 <- 300L
+    d_18 <- data.frame(x = sample(c(1, 2, 3, 5, 9), n_18, TRUE), w = sample(c(10, 12, 15, 20, 30), n_18, TRUE))
+    d_18$m <- round(0.5 * d_18$x + 0.05 * d_18$x * d_18$w + stats::rnorm(n_18, 0, 3))
+    d_18$y <- round(0.4 * d_18$m + 0.3 * d_18$x + stats::rnorm(n_18, 0, 3))
+    invisible(both_18(d_18, obsVars = names(d_18), showNormality = TRUE,
+        mediations = list(list(predictor = list("x"), mediator = list(list("m")), outcome = list("y"))),
+        moderations = list(list(predictor = list("x"), outcome = list("m"), moderator = list("w")))))
+    # 18c. Likert items with an unused category
+    set.seed(181); eta_18 <- matrix(stats::rnorm(600), 300); eta_18[, 2] <- 0.6 * eta_18[, 1] + eta_18[, 2]
+    lik_18 <- as.data.frame(lapply(1:6, function(j) c(1, 2, 4, 5)[cut(eta_18[, (j > 3) + 1L] + stats::rnorm(300, 0, .6), c(-Inf, -1, 0, 1, Inf), labels = FALSE)]))
+    names(lik_18) <- paste0("q", 1:6)
+    invisible(both_18(lik_18, factors = list(list(label = "A", vars = paste0("q", 1:3)), list(label = "B", vars = paste0("q", 4:6))),
+        structuralModels = list(list(), list(list("A"))), showNormality = TRUE))
+    # 18d. Few-level controls are still dummy-coded; text with many levels is still left out
+    z_18 <- amos_restore_numeric(data.frame(k = factor(rep(1:5, 4)), t = factor(rep(letters[1:20], 1)), g = factor(rep(1:2, 10))), controls = c("k", "t", "g"))
+    stopifnot(all(vapply(z_18$data, is.factor, logical(1))), length(z_18$notes) == 0L)
+    cat("[PASS] Test 18 passed.\n\n=== ALL 18 pathweave v1.8.2 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed pathweave package not available locally).\n")
 }
