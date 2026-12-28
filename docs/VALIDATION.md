@@ -173,3 +173,27 @@ This comparison found one error, fixed in 1.8.1: numeric two-value moderators we
 | Bollen 1989, latent SEM | dem60 → dem65 | 0.8373 | 0.8370 | lavaan tutorial |
 | Bollen 1989, latent SEM | SE, ind60 → dem60 | 0.3991 | 0.3990 | lavaan tutorial |
 | Bollen 1989, latent SEM | beta, dem60 → dem65 | 0.8852 | 0.8850 | lavaan tutorial |
+
+### A study by the module's author
+
+This comparison is listed separately because it is not independent: the author of pathweave is the first author of the paper, the data are not public, and the analysis was run by the author in jamovi 2.7 (macOS) with pathweave 1.8.4. It does test the complete route through the jamovi interface.
+
+Lin et al. (2025), The association between obesity and depression, *Journal of Medical Sciences*, 45(6), 249-257, [doi:10.4103/jmedsci.jmedsci_84_25](https://doi.org/10.4103/jmedsci.jmedsci_84_25). N = 607; path model with serial and parallel mediators and three control variables. Published values are those given in the text of the paper; its tables were not compared.
+
+| Quantity | pathweave | Published |
+| :--- | ---: | ---: |
+| chi-square (df = 4) | 18.106 | 18.106 |
+| p | .001 | .001 |
+| CFI | .989 | .989 |
+| TLI | .942 | .942 |
+| RMSEA | .076 | .076 |
+| SRMR | .021 | .019 |
+| BMI → perceived weight (beta) | .78 | .78 |
+| Perceived weight → rejection sensitivity (beta) | .29 | .29 |
+| Perceived weight → body dissatisfaction (beta) | .54 | .54 |
+| Rejection sensitivity → depression (beta) | .33 | .33 |
+| Body dissatisfaction → depression (beta) | .20 | .20 |
+| Indirect via rejection sensitivity (beta) | .07 | .07 |
+| Indirect via body dissatisfaction (beta) | .08 | .08 |
+
+SRMR is the only value that differs. The likely reason is the mean structure: when means are modeled, SRMR is averaged over 44 elements instead of 36 for these 8 variables, and .021 x sqrt(36/44) = .019. pathweave reports SRMR for the covariance structure.
