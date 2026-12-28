@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave v1.8.2: Comprehensive Verification Test Suite (run with R + lavaan)
+# pathweave v1.8.3: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1609,9 +1609,11 @@ if (has_jmv && has_pkg) {
     d_18 <- data.frame(x = sample(c(1, 2, 3, 5, 9), n_18, TRUE), w = sample(c(10, 12, 15, 20, 30), n_18, TRUE))
     d_18$m <- round(0.5 * d_18$x + 0.05 * d_18$x * d_18$w + stats::rnorm(n_18, 0, 3))
     d_18$y <- round(0.4 * d_18$m + 0.3 * d_18$x + stats::rnorm(n_18, 0, 3))
-    invisible(both_18(d_18, obsVars = names(d_18), showNormality = TRUE,
+    r_18b <- both_18(d_18, obsVars = names(d_18), showNormality = TRUE,
         mediations = list(list(predictor = list("x"), mediator = list(list("m")), outcome = list("y"))),
-        moderations = list(list(predictor = list("x"), outcome = list("m"), moderator = list("w")))))
+        moderations = list(list(predictor = list("x"), outcome = list("m"), moderator = list("w"))))
+    chk_18 <- function(r, v) grepl(paste0("Please check: '", v, "'"), gsub("&#39;", "'", r$modelInfo$content), fixed = TRUE)
+    stopifnot(chk_18(r_18b[[2]], "x"), chk_18(r_18b[[2]], "w"), !chk_18(r_18b[[2]], "y"), !chk_18(r_18b[[1]], "x"))
     # 18c. Likert items with an unused category
     set.seed(181); eta_18 <- matrix(stats::rnorm(600), 300); eta_18[, 2] <- 0.6 * eta_18[, 1] + eta_18[, 2]
     lik_18 <- as.data.frame(lapply(1:6, function(j) c(1, 2, 4, 5)[cut(eta_18[, (j > 3) + 1L] + stats::rnorm(300, 0, .6), c(-Inf, -1, 0, 1, Inf), labels = FALSE)]))
@@ -1621,7 +1623,9 @@ if (has_jmv && has_pkg) {
     # 18d. Few-level controls are still dummy-coded; text with many levels is still left out
     z_18 <- amos_restore_numeric(data.frame(k = factor(rep(1:5, 4)), t = factor(rep(letters[1:20], 1)), g = factor(rep(1:2, 10))), controls = c("k", "t", "g"))
     stopifnot(all(vapply(z_18$data, is.factor, logical(1))), length(z_18$notes) == 0L)
-    cat("[PASS] Test 18 passed.\n\n=== ALL 18 pathweave v1.8.2 TESTS PASSED SUCCESSFULLY! ===\n")
+    o_18 <- amos_restore_numeric(data.frame(o = factor(rep(1:5, 4), ordered = TRUE), q = factor(rep(1:5, 4))), indicators = "q")
+    stopifnot(all(vapply(o_18$data, is.numeric, logical(1))), length(o_18$notes) == 0L)
+    cat("[PASS] Test 18 passed.\n\n=== ALL 18 pathweave v1.8.3 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed pathweave package not available locally).\n")
 }

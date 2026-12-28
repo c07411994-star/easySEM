@@ -1,4 +1,8 @@
-# pathweave 1.8.2
+# pathweave 1.8.3
+
+- Added a message when a Nominal variable with 3 to 10 numeric values is used as a predictor, mediator, moderator, or outcome. It is analysed as a score, which is wrong if the numbers are category codes.
+
+# 1.8.2
 
 - Fixed: jamovi imports whole-number columns with fewer than 50 distinct values as Nominal. Such columns (ages, sum scores) were left out as controls when they had more than 10 values, refused as moderators and in the mediation shortcut, and entered as level codes instead of their values elsewhere. They are now used as numbers. Controls with 10 or fewer values are still dummy-coded unless set to Continuous.
 - Fixed loadings show a blank instead of NaN for z and p.

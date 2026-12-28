@@ -98,6 +98,8 @@ pathweave 1.8.1 with lavaan 0.6-19. All 69 comparisons agree with the printed va
 - Coefficients of X and W depend on centering. The comparisons with moderation switch **Auto mean-center X and W** off, as in the published analyses.
 - *Bootstrap limits near zero can change sign between runs.* For Tal-Or Model 4, pathweave gives a lower limit of -.002 and PROCESS .014. Two million independent resamples give [.006, .519], and runs of 5,000 draws put the lower limit between about -.004 and .017. Use more draws when a limit is close to zero.
 
+**Data types assigned by jamovi.** The table below was produced by calling pathweave from R with numeric columns. jamovi itself imports whole-number columns with fewer than 50 distinct values as Nominal. The seven studies were therefore run again in 1.8.3 with that rule applied (`tests/validation_published.R <folder> jamovi`), with `ideology` and `RsStatus` set to Continuous. Estimates were unchanged. Bootstrap was switched off for this second run, so the bootstrap intervals were not recomputed. Version 1.8.1 fails this check: `age` was left out of the dating-app model (fixed in 1.8.2). These runs imitate the import; they do not operate the jamovi interface.
+
 This comparison found one error, fixed in 1.8.1: numeric two-value moderators were probed at the mean and +/- 1 SD instead of at their two values.
 
 | Study | Quantity | pathweave | Published | Source |

@@ -391,6 +391,13 @@ amos_restore_numeric <- function(df, controls = character(0), indicators = chara
                 "Control variable '", v, "' is set to Nominal or Ordinal but holds ", length(used),
                 " different numbers, so it was entered as a continuous control."
             ))
+        } else if (!(v %in% indicators) && !is.ordered(raw) && length(used) <= 10L) {
+            notes <- c(notes, paste0(
+                "Please check: '", v, "' is set to Nominal and has ", length(used), " values (",
+                paste(used, collapse = ", "), "). It was analysed as a numeric score. If the numbers are codes ",
+                "for categories (such as departments), use it as the Grouping Variable or a Control Variable instead. ",
+                "If it is a score, set it to Continuous in jamovi to remove this message."
+            ))
         }
     }
     list(data = df, notes = notes)

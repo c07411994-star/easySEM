@@ -1,9 +1,20 @@
 # Replicates published analyses and compares pathweave with the printed output of PROCESS (Hayes),
 # Mplus, and lavaan. The data are not shipped with pathweave. Usage:
-#   Rscript tests/validation_published.R <folder with pmi.csv, estress.csv, teams.csv, disaster.csv, glbwarm.csv, fobs.csv>
+#   Rscript tests/validation_published.R <folder> [jamovi]   (folder with pmi.csv, estress.csv, teams.csv, disaster.csv, glbwarm.csv, fobs.csv)
 # Data and PROCESS output: https://github.com/nicolarighetti/mediation-moderation-and-conditional-process-analysis-with-r
 suppressMessages({library(pathweave); library(lavaan)}); options(warn = -1)
-dir <- commandArgs(TRUE)[1]; rd <- function(f) read.csv(file.path(dir, f))
+dir <- commandArgs(TRUE)[1]; rd <- function(f) as_imported(read.csv(file.path(dir, f)))
+# With "jamovi" as the second argument, whole-number columns with fewer than 50 distinct values become
+# Nominal, as they do when jamovi imports a CSV file. Controls named in `cont` are then set to Continuous.
+cont <- c("ideology", "RsStatus")
+as_imported <- function(d) {
+    if (!identical(commandArgs(TRUE)[2], "jamovi")) return(d)
+    for (v in setdiff(names(d), cont)) if (is.numeric(d[[v]]) && all(d[[v]] %% 1 == 0, na.rm = TRUE)) {
+        u <- sort(unique(stats::na.omit(d[[v]])))
+        if (length(u) < 50L) { d[[v]] <- factor(d[[v]], levels = u); attr(d[[v]], "values") <- as.integer(u) }
+    }
+    d
+}
 out <- list()
 add <- function(study, what, mine, ref, src, digits, tol = 0.5 * 10^-digits + 1e-9)
     out[[length(out) + 1]] <<- data.frame(study, what, pathweave = round(as.numeric(mine)[1], 4), published = ref, source = src, ok = abs(as.numeric(mine)[1] - ref) <= tol)
@@ -39,7 +50,7 @@ add(s,"a",b(r,"estress","affect"),.1593,H,4); add(s,"b",b(r,"affect","withdraw")
 q <- r$regressionsTable$asDF; add(s,"ese → withdraw",q$est[q$from=="ese"&q$to=="withdraw"],-.2121,H,4); add(s,"tenure → affect",q$est[q$from=="tenure"&q$to=="affect"],-.0108,H,4)
 
 # 3 Dating-app survey (N = 650)
-d <- subset(rd("fobs.csv"), RsStatus != 3); s <- "Dating-app survey, with covariates"; r <- fit(d, c("DAuse","PartnerAvail","FOBS"), list(P("DAuse","PartnerAvail"),P("PartnerAvail","FOBS"),P("DAuse","FOBS")), controlVars = c("age","Dummy_Female","RsStatus"))
+d <- as_imported(subset(read.csv(file.path(dir, "fobs.csv")), RsStatus != 3)); s <- "Dating-app survey, with covariates"; r <- fit(d, c("DAuse","PartnerAvail","FOBS"), list(P("DAuse","PartnerAvail"),P("PartnerAvail","FOBS"),P("DAuse","FOBS")), controlVars = c("age","Dummy_Female","RsStatus"))
 add(s,"a",b(r,"DAuse","PartnerAvail"),.15,H,2); add(s,"b",b(r,"PartnerAvail","FOBS"),.11,H,2); add(s,"direct",b(r,"DAuse","FOBS"),.14,H,2); add(s,"indirect",ie(r,"DAuse → PartnerAvail → FOBS"),.02,H,2)
 
 # 4 Chapman & Lickel (2016), disaster framing
