@@ -2,7 +2,7 @@
 name: pathweave
 title: Path Analysis & SEM
 menuGroup: pathweave
-version: '1.8.3'
+version: '1.8.4'
 jas: '1.2'
 
 options:

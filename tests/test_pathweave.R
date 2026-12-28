@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave v1.8.3: Comprehensive Verification Test Suite (run with R + lavaan)
+# pathweave v1.8.4: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1625,7 +1625,27 @@ if (has_jmv && has_pkg) {
     stopifnot(all(vapply(z_18$data, is.factor, logical(1))), length(z_18$notes) == 0L)
     o_18 <- amos_restore_numeric(data.frame(o = factor(rep(1:5, 4), ordered = TRUE), q = factor(rep(1:5, 4))), indicators = "q")
     stopifnot(all(vapply(o_18$data, is.numeric, logical(1))), length(o_18$notes) == 0L)
-    cat("[PASS] Test 18 passed.\n\n=== ALL 18 pathweave v1.8.3 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 18 passed.\n")
+
+    cat("\n[Test 19] Path diagram: nothing overlaps or is cut off...\n")
+    st_19 <- list(
+        r_18[[2]]$diagram$state,                       # README example
+        res_full$diagram$state, res_obs$diagram$state, res_11a$diagram$state, res_14i$diagram$state,
+        pathweave_full(data = demo_df, factors = f_18)$diagram$state,                       # CFA
+        pathweave_full(data = demo_df, factors = f_18, structuralModels = list(list(), list(list("Support")),   # parallel
+            list(list("Support"), list("Engagement"), list("Autonomy")), list(list("Support"))))$diagram$state
+    )
+    for (i in seq_along(st_19)) for (ly in c("lr", "tb")) for (md in c("std", "both")) {
+        s_19 <- st_19[[i]]; s_19$opts$layout <- ly; s_19$opts$estimates <- md
+        sc_19 <- amos_diagram_scene(s_19); ov_19 <- amos_scene_overlaps(sc_19)
+        # With two coefficients per label, a wide label may touch the edge of a box
+        lim_19 <- if (md == "std") 0 else c(0, 0, 2, 0)
+        if (any(ov_19 > lim_19)) stop("diagram ", i, " ", ly, " ", md, ": ", paste(names(ov_19), ov_19, collapse = ", "))
+        for (z in c(sc_19$nodes, sc_19$errors, sc_19$labels)) stopifnot(z$x - z$rx >= 0, z$x + z$rx <= sc_19$width, z$y - z$ry >= 0, z$y + z$ry <= sc_19$height)
+        stopifnot(length(sc_19$nodes) == length(unique(names(sc_19$nodes))))
+    }
+    stopifnot(identical(amos_wrap_label("support \u00d7 autonomy_p1", 12L), c("support \u00d7", "autonomy_p1")))
+    cat("[PASS] Test 19 passed.\n\n=== ALL 19 pathweave v1.8.4 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed pathweave package not available locally).\n")
 }

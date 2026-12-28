@@ -1,4 +1,8 @@
-# pathweave 1.8.3
+# pathweave 1.8.4
+
+- Rewrote the layout of the path diagram. Items no longer cover factors, R² is written inside each shape, coefficients are placed where they do not overlap, long names wrap instead of being cut, and the image size follows the size of the model.
+
+# 1.8.3
 
 - Added a message when a Nominal variable with 3 to 10 numeric values is used as a predictor, mediator, moderator, or outcome. It is analysed as a score, which is wrong if the numbers are category codes.
 

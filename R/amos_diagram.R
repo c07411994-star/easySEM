@@ -120,105 +120,461 @@ amos_compute_layers <- function(struct_nodes, reg_df) {
     layers
 }
 
-#' Clip a line segment from (x1, y1) to (x2, y2) to node boundaries
-amos_clip_point <- function(cx, cy, tx, ty, rx, ry, shape = "rect") {
-    dx <- tx - cx
-    dy <- ty - cy
-    dist <- sqrt(dx * dx + dy * dy)
-    if (dist < 1e-6) return(c(cx, cy))
-    ux <- dx / dist
-    uy <- dy / dist
+# ------------------------------------------------------------------------------
+# Geometry helpers. All coordinates are inches on a canvas sized to the model.
+# ------------------------------------------------------------------------------
 
-    if (identical(shape, "ellipse") || identical(shape, "circle")) {
-        # Parametric intersection with ellipse (x/rx)^2 + (y/ry)^2 = 1
-        t_val <- 1 / sqrt((ux / rx)^2 + (uy / ry)^2)
-        return(c(cx + ux * t_val, cy + uy * t_val))
+#' Approximate text width in inches (no graphics device needed, so size can be set before drawing)
+amos_text_w <- function(txt, pt, bold = FALSE) {
+    max(nchar(txt, type = "width"), 0) * pt * (if (bold) 0.60 else 0.55) / 72
+}
+
+#' Wrap a label into at most `max_lines` lines of about `width` characters
+amos_wrap_label <- function(txt, width = 13L, max_lines = 3L) {
+    txt <- trimws(as.character(txt))
+    if (nchar(txt, type = "width") <= width) return(txt)
+    tokens <- strsplit(gsub("([ _.-])", "\\1\u0001", txt), "\u0001", fixed = TRUE)[[1L]]
+    # Keep the multiplication sign with the word before it
+    k <- 2L
+    while (k <= length(tokens)) {
+        if (trimws(tokens[k]) == "\u00d7") {
+            tokens[k - 1L] <- paste0(tokens[k - 1L], tokens[k]); tokens <- tokens[-k]
+        } else k <- k + 1L
+    }
+    pieces <- unlist(lapply(tokens, function(tk) {
+        if (nchar(trimws(tk), type = "width") <= width + 2L) return(tk)
+        ch <- strsplit(tk, "")[[1L]]
+        unname(vapply(split(ch, (cumsum(nchar(ch, type = "width")) - 1L) %/% width), paste, character(1), collapse = ""))
+    }))
+    lines <- character(0)
+    for (pc in pieces) {
+        n <- length(lines)
+        if (n > 0L && nchar(trimws(paste0(lines[n], pc)), type = "width") <= width) {
+            lines[n] <- paste0(lines[n], pc)
+        } else lines <- c(lines, pc)
+    }
+    if (length(lines) > max_lines) {
+        lines <- lines[seq_len(max_lines)]
+        lines[max_lines] <- paste0(substr(trimws(lines[max_lines]), 1L, width - 1L), "\u2026")
+    }
+    trimws(lines)
+}
+
+#' Point where the ray from a node's centre towards (tx, ty) leaves the node
+amos_clip_point <- function(nd, tx, ty) {
+    dx <- tx - nd$x; dy <- ty - nd$y
+    if (abs(dx) + abs(dy) < 1e-9) return(c(nd$x, nd$y))
+    t_val <- if (identical(nd$shape, "ellipse")) {
+        1 / sqrt((dx / nd$rx)^2 + (dy / nd$ry)^2)
     } else {
-        # Rectangle intersection
-        tx_hit <- if (abs(ux) > 1e-6) rx / abs(ux) else Inf
-        ty_hit <- if (abs(uy) > 1e-6) ry / abs(uy) else Inf
-        t_val <- min(tx_hit, ty_hit)
-        return(c(cx + ux * t_val, cy + uy * t_val))
+        min(if (dx != 0) nd$rx / abs(dx) else Inf, if (dy != 0) nd$ry / abs(dy) else Inf)
     }
+    c(nd$x + dx * t_val, nd$y + dy * t_val)
 }
 
-#' Draw an ellipse using grid::grid.polygon
-amos_draw_ellipse <- function(cx, cy, rx, ry, fill, border, lwd = 1.6, n = 60L) {
-    theta <- seq(0, 2 * pi, length.out = n)
-    xs <- cx + rx * cos(theta)
-    ys <- cy + ry * sin(theta)
-    grid::grid.polygon(
-        x = grid::unit(xs, "npc"),
-        y = grid::unit(ys, "npc"),
-        gp = grid::gpar(fill = fill, col = border, lwd = lwd)
-    )
+#' Curve between two nodes; `bend` is the sideways offset of the control point (0 = straight)
+amos_edge_curve <- function(n1, n2, bend = 0, n = 41L) {
+    dx <- n2$x - n1$x; dy <- n2$y - n1$y
+    len <- max(sqrt(dx^2 + dy^2), 1e-6)
+    cx <- (n1$x + n2$x) / 2 - dy / len * bend
+    cy <- (n1$y + n2$y) / 2 + dx / len * bend
+    p1 <- amos_clip_point(n1, cx, cy); p2 <- amos_clip_point(n2, cx, cy)
+    t <- seq(0, 1, length.out = n)
+    list(x = (1 - t)^2 * p1[1L] + 2 * (1 - t) * t * cx + t^2 * p2[1L],
+         y = (1 - t)^2 * p1[2L] + 2 * (1 - t) * t * cy + t^2 * p2[2L])
 }
 
-#' Draw a rectangle using grid::grid.rect
-amos_draw_rect <- function(cx, cy, rx, ry, fill, border, lwd = 1.5) {
-    grid::grid.rect(
-        x = grid::unit(cx, "npc"),
-        y = grid::unit(cy, "npc"),
-        width = grid::unit(2 * rx, "npc"),
-        height = grid::unit(2 * ry, "npc"),
-        gp = grid::gpar(fill = fill, col = border, lwd = lwd)
-    )
+#' Number of times polyline `a` crosses polyline `b`
+amos_n_cross <- function(a, b) {
+    if (max(a$x) < min(b$x) || max(b$x) < min(a$x) || max(a$y) < min(b$y) || max(b$y) < min(a$y)) return(0L)
+    na <- length(a$x); nb <- length(b$x)
+    ax <- a$x[-na]; ay <- a$y[-na]; ux <- diff(a$x); uy <- diff(a$y)
+    bx <- b$x[-nb]; by <- b$y[-nb]; vx <- diff(b$x); vy <- diff(b$y)
+    den <- outer(ux, vy) - outer(uy, vx)
+    dx <- outer(ax, bx, function(p, q) q - p); dy <- outer(ay, by, function(p, q) q - p)
+    s <- (dx * rep(vy, each = na - 1L) - dy * rep(vx, each = na - 1L)) / den
+    t <- (dx * uy - dy * ux) / den
+    sum(is.finite(s) & is.finite(t) & s >= 0 & s < 1 & t >= 0 & t < 1)
 }
 
-#' Draw a white-backed text pill along an edge
-amos_draw_edge_label <- function(x, y, txt, bg = "#FFFFFF", col = "#000000", cex = 0.72) {
-    if (!nzchar(txt)) return()
-    w <- max(0.032, nchar(txt) * 0.0085 + 0.010)
-    h <- 0.026
-    grid::grid.rect(
-        x = grid::unit(x, "npc"),
-        y = grid::unit(y, "npc"),
-        width = grid::unit(w, "npc"),
-        height = grid::unit(h, "npc"),
-        gp = grid::gpar(fill = bg, col = NA)
-    )
-    grid::grid.text(
-        label = txt,
-        x = grid::unit(x, "npc"),
-        y = grid::unit(y, "npc"),
-        gp = grid::gpar(col = col, fontsize = round(10 * cex), fontface = "bold")
-    )
+#' Does a polyline pass through a box (centre x, y; half sizes rx, ry)?
+amos_hits_box <- function(ln, x, y, rx, ry, pad = 0.05) {
+    any(abs(ln$x - x) < rx + pad & abs(ln$y - y) < ry + pad)
 }
 
-#' Draw a quadratic Bezier double-headed covariance arc
-amos_draw_cov_arc <- function(x1, y1, x2, y2, bend = 0.08, col = "#000000", lty = "solid", label = "", label_bg = "#FFFFFF") {
-    mx <- (x1 + x2) / 2
-    my <- (y1 + y2) / 2
-    dx <- x2 - x1
-    dy <- y2 - y1
-    len <- sqrt(dx * dx + dy * dy)
-    if (len < 1e-6) return()
+#' Arrange the model: positions of all structural nodes and their indicators
+#'
+#' Positions use a main axis (direction of the paths) and a cross axis, so that the same
+#' code serves left-to-right and top-to-bottom diagrams. The order within each layer and the
+#' alignment of the layers are chosen to minimise crossings and lines running through nodes.
+amos_layout_nodes <- function(nodes, layers, ind_by, edges, is_tb, has_err, lab_w = 0.5) {
+    em <- vapply(nodes, function(z) if (is_tb) z$ry else z$rx, numeric(1))
+    ec <- vapply(nodes, function(z) if (is_tb) z$rx else z$ry, numeric(1))
+    L <- max(layers)
+    err <- if (has_err) 0.48 else 0.08
+    g_ind <- 0.13                                  # between indicators
+    g_load <- if (is_tb) 0.80 else lab_w + 0.42    # indicator to latent
+    g_layer <- if (is_tb) 0.95 else lab_w + 0.75   # latent to latent
+    endo <- unique(edges$to)
+    nm <- names(layers)
 
-    # Normal vector
-    nx <- -dy / len
-    ny <- dx / len
-    cx <- mx + nx * bend
-    cy <- my + ny * bend
+    info <- lapply(stats::setNames(nm, nm), function(v) {
+        inds <- ind_by[[v]]; k <- length(inds)
+        mid <- layers[[v]] > 0L && layers[[v]] < L
+        ie_m <- if (k) max(em[inds]) else 0; ie_c <- if (k) max(ec[inds]) else 0
+        d_sp <- if (has_err && v %in% endo) 0.42 else 0
+        if (k && mid) {
+            row_m <- (seq_len(k) - (k + 1) / 2) * (2 * ie_m + g_ind)
+            off <- ec[[v]] + (if (is_tb) lab_w + 0.42 else 0.80) + ie_c
+            list(k = k, mid = TRUE, half_m = max(em[[v]], max(row_m) + ie_m), size = ec[[v]] + d_sp + off + ie_c + err,
+                 base = ec[[v]] + d_sp, row_m = row_m, off = off, ie_m = ie_m)
+        } else {
+            sp <- if (k) (seq_len(k) - (k + 1) / 2) * (2 * ie_c + g_ind) else 0
+            half <- max(ec[[v]] + d_sp, if (k) max(sp) + ie_c else 0)
+            list(k = k, mid = FALSE, half_m = em[[v]], size = 2 * half, base = half, sp = sp, ie_m = ie_m)
+        }
+    })
 
-    t_seq <- seq(0, 1, length.out = 30L)
-    bx <- (1 - t_seq)^2 * x1 + 2 * (1 - t_seq) * t_seq * cx + t_seq^2 * x2
-    by <- (1 - t_seq)^2 * y1 + 2 * (1 - t_seq) * t_seq * cy + t_seq^2 * y2
-
-    grid::grid.lines(
-        x = grid::unit(bx, "npc"),
-        y = grid::unit(by, "npc"),
-        arrow = grid::arrow(ends = "both", type = "closed", length = grid::unit(0.08, "inches"), angle = 22),
-        gp = grid::gpar(col = col, fill = col, lwd = 1.2, lty = lty)
-    )
-
-    if (nzchar(label)) {
-        mid_x <- 0.25 * x1 + 0.5 * cx + 0.25 * x2
-        mid_y <- 0.25 * y1 + 0.5 * cy + 0.25 * y2
-        amos_draw_edge_label(mid_x, mid_y, label, bg = label_bg, col = col, cex = 0.68)
+    # Main-axis position of each layer
+    lay_nodes <- lapply(0:L, function(l) nm[layers == l])
+    # Layers with a single node get equal bands, so that aligned layers are exactly level
+    one <- unlist(Filter(function(v) length(v) == 1L && !(info[[v]]$mid), lay_nodes))
+    if (length(one)) {
+        half1 <- max(vapply(info[one], `[[`, numeric(1), "base"))
+        for (v in one) { info[[v]]$base <- half1; info[[v]]$size <- 2 * half1 }
     }
+    lay_em <- vapply(lay_nodes, function(v) max(em[v]), numeric(1))
+    lay_half <- vapply(lay_nodes, function(v) max(vapply(info[v], `[[`, numeric(1), "half_m")), numeric(1))
+    lay_m <- numeric(L + 1L)
+    if (L > 0L) for (l in seq_len(L)) {
+        lay_m[l + 1L] <- lay_m[l] + max(lay_em[l] + g_layer + lay_em[l + 1L],
+                                        lay_half[l] + 0.30 + lay_em[l + 1L], lay_em[l] + 0.30 + lay_half[l + 1L])
+        if (l >= 2L) lay_m[l + 1L] <- max(lay_m[l + 1L], lay_m[l] + lay_half[l] + 0.30 + lay_half[l + 1L] * (l < L))
+    }
+
+    g_band <- if (is_tb) lab_w + 0.30 else 0.45
+    lay_T <- vapply(lay_nodes, function(v) sum(vapply(info[v], `[[`, numeric(1), "size")) + g_band * (length(v) - 1L), numeric(1))
+    skip <- nrow(edges) > 0L && any(abs(layers[edges$to] - layers[edges$from]) >= 2L)
+    H <- max(lay_T, if (skip) max(lay_T[-c(1L, L + 1L)]) + 1.6 else 0)
+
+    place <- function(cfg) {
+        m <- c0 <- stats::setNames(numeric(length(nm)), nm); up <- stats::setNames(rep(TRUE, length(nm)), nm)
+        for (l in seq_along(lay_nodes)) {
+            v <- cfg$ord[[l]]; n <- length(v)
+            top <- switch(cfg$al[l], top = H, center = (H + lay_T[l]) / 2, bottom = lay_T[l])
+            for (i in seq_len(n)) {
+                z <- info[[v[i]]]
+                is_up <- if (n == 1L) cfg$al[l] != "bottom" else i <= ceiling(n / 2)
+                up[[v[i]]] <- is_up
+                c0[[v[i]]] <- if (is_up && z$mid) top - z$size + z$base else top - z$base
+                m[[v[i]]] <- lay_m[l]
+                top <- top - z$size - g_band
+            }
+        }
+        list(m = m, c = c0, up = up)
+    }
+    ind_pos <- function(pos) {
+        out_v <- out_p <- character(0); mm <- cc <- numeric(0)
+        for (v in nm) {
+            z <- info[[v]]; if (!z$k) next
+            if (z$mid) { mi <- pos$m[[v]] + z$row_m; ci <- pos$c[[v]] + (if (pos$up[[v]]) 1 else -1) * z$off
+            } else {
+                sgn <- if (layers[[v]] == 0L) -1 else 1
+                mi <- pos$m[[v]] + sgn * (lay_em[layers[[v]] + 1L] + g_load + z$ie_m); ci <- pos$c[[v]] - z$sp
+            }
+            out_v <- c(out_v, ind_by[[v]]); out_p <- c(out_p, rep(v, z$k))
+            mm <- c(mm, rep_len(mi, z$k)); cc <- c(cc, rep_len(ci, z$k))
+        }
+        list(name = out_v, parent = out_p, m = mm, c = cc)
+    }
+    cost <- function(cfg) {
+        pos <- place(cfg); ip <- ind_pos(pos)
+        am <- c(pos$m, stats::setNames(ip$m, ip$name)); ac <- c(pos$c, stats::setNames(ip$c, ip$name))
+        fr <- c(edges$from, ip$parent); to <- c(edges$to, ip$name); ne <- length(fr); nr <- nrow(edges)
+        if (ne == 0L || nr == 0L) return(0)
+        x1 <- am[fr]; y1 <- ac[fr]; dx <- am[to] - x1; dy <- ac[to] - y1
+        tt <- seq(0.05, 0.95, length.out = 15L)
+        hit <- 0
+        for (e in seq_len(nr)) {
+            px <- x1[e] + tt * dx[e]; py <- y1[e] + tt * dy[e]
+            oth <- setdiff(names(am), c(fr[e], to[e]))
+            if (length(oth)) hit <- hit + sum(colSums(abs(outer(px, am[oth], `-`)) < rep(em[oth] + 0.08, each = 15L) &
+                                                      abs(outer(py, ac[oth], `-`)) < rep(ec[oth] + 0.08, each = 15L)) > 0)
+        }
+        a <- seq_len(nr)
+        den <- outer(dx[a], dy) - outer(dy[a], dx)
+        ex <- outer(x1[a], x1, function(p, q) q - p); ey <- outer(y1[a], y1, function(p, q) q - p)
+        s <- (ex * rep(dy, each = nr) - ey * rep(dx, each = nr)) / den; t <- (ex * dy[a] - ey * dx[a]) / den
+        shared <- outer(fr[a], fr, "==") | outer(fr[a], to, "==") | outer(to[a], fr, "==") | outer(to[a], to, "==")
+        x <- is.finite(s) & is.finite(t) & s > 0 & s < 1 & t > 0 & t < 1 & !shared
+        10 * hit + 3 * sum(x) / (1 + (ne == nr)) + 0.12 * sum(abs(dy[a])) +
+            0.9 * sum(abs(dy[a])[abs(layers[to[a]] - layers[fr[a]]) >= 2L])  + # keep X and Y level
+            0.3 * sum(cfg$al[-c(1L, length(cfg$al))] != "top")                               # mediator above
+    }
+
+    perms <- function(v) if (length(v) <= 1L) list(v) else
+        do.call(c, lapply(seq_along(v), function(i) lapply(perms(v[-i]), function(p) c(v[i], p))))
+    best <- NULL; best_cost <- Inf
+    starts <- list(rep("center", L + 1L))
+    if (L >= 2L) starts[[2L]] <- c("bottom", rep("top", L - 1L), "bottom")
+    for (al0 in starts) {
+        cfg <- list(ord = lay_nodes, al = al0); cur <- cost(cfg)
+        for (sweep in 1:4) {
+            before <- cur
+            for (l in seq_len(L + 1L)) {
+                v <- cfg$ord[[l]]
+                cand <- if (length(v) <= 4L) perms(v) else c(list(v), lapply(seq_len(length(v) - 1L), function(i) {
+                    w <- v; w[c(i, i + 1L)] <- w[c(i + 1L, i)]; w }))
+                for (o in cand) for (al in if (H - lay_T[l] > 0.05) c("center", "top", "bottom") else cfg$al[l]) {
+                    try_cfg <- cfg; try_cfg$ord[[l]] <- o; try_cfg$al[l] <- al
+                    cc <- cost(try_cfg)
+                    if (cc < cur - 1e-6) { cur <- cc; cfg <- try_cfg }
+                }
+            }
+            if (cur > before - 1e-6) break
+        }
+        if (cur < best_cost) { best <- cfg; best_cost <- cur }
+    }
+    pos <- place(best); ip <- ind_pos(pos)
+
+    # Outward direction for error circles
+    side <- vapply(seq_along(ip$name), function(i) {
+        p <- ip$parent[i]
+        if (info[[p]]$mid) (if (pos$up[[p]]) "c+" else "c-") else if (layers[[p]] == 0L) "m-" else "m+"
+    }, character(1))
+    to_xy <- function(m, c0) if (is_tb) list(x = -c0, y = -m) else list(x = m, y = c0)
+    dir_xy <- list("c+" = to_xy(0, 1), "c-" = to_xy(0, -1), "m+" = to_xy(1, 0), "m-" = to_xy(-1, 0))
+    all_n <- c(nm, ip$name); xy <- to_xy(c(unname(pos$m), ip$m), c(unname(pos$c), ip$c))
+    for (i in seq_along(all_n)) {
+        z <- nodes[[all_n[i]]]; z$x <- xy$x[i]; z$y <- xy$y[i]
+        if (i > length(nm)) z$out <- dir_xy[[side[i - length(nm)]]]
+        nodes[[all_n[i]]] <- z
+    }
+    nodes[all_n]
 }
 
-#' Main entry point to draw an AMOS-style Path Diagram from a prepared diagram state
+#' Build the complete drawing (nodes, curves, labels) for a diagram state
+#'
+#' @return NULL if there is nothing to draw, otherwise list(width, height, nodes, edges, labels, errors, ...)
+amos_diagram_scene <- function(state) {
+    opts <- state$opts
+    if (is.null(opts$dashNonSig)) opts$dashNonSig <- TRUE
+    pe <- state$pe
+    if (is.null(pe) || nrow(pe) == 0L) return(NULL)
+
+    ctrl_cols <- as.character(unlist(state$control_cols))
+    var_labels <- as.list(state$control_labels)
+    for (k in names(state$var_labels)) var_labels[[k]] <- state$var_labels[[k]]
+    controls_hidden <- length(ctrl_cols) > 0L && !isTRUE(opts$showControls)
+    if (controls_hidden) pe <- pe[!(pe$lhs %in% ctrl_cols | pe$rhs %in% ctrl_cols), , drop = FALSE]
+
+    load_df <- pe[pe$op == "=~", , drop = FALSE]
+    reg_df  <- pe[pe$op == "~", , drop = FALSE]
+    cov_df  <- pe[pe$op == "~~" & pe$lhs != pe$rhs, , drop = FALSE]
+    latents <- unique(load_df$lhs)
+    indicators <- setdiff(unique(load_df$rhs), latents)
+    so_df <- load_df[load_df$rhs %in% latents, , drop = FALSE]
+    # An item that is also used in a structural path is placed as a structural node
+    reg_nodes <- unique(c(reg_df$rhs, reg_df$lhs))
+    struct_nodes <- unique(c(latents, setdiff(reg_nodes, latents)))
+    if (length(struct_nodes) == 0L) struct_nodes <- unique(c(cov_df$lhs, cov_df$rhs))
+    if (length(struct_nodes) == 0L) return(NULL)
+    indicators <- setdiff(indicators, struct_nodes)
+
+    layer_edges <- rbind(reg_df[, c("lhs", "rhs"), drop = FALSE],
+                         data.frame(lhs = so_df$rhs, rhs = so_df$lhs, stringsAsFactors = FALSE))
+    layers <- amos_compute_layers(struct_nodes, layer_edges)
+    layers[] <- match(layers, sort(unique(layers))) - 1L
+    endo_struct <- unique(c(reg_df$lhs, load_df$rhs[load_df$rhs %in% struct_nodes]))
+    ind_by <- list(); used <- character(0)
+    for (lv in latents) {
+        ind_by[[lv]] <- setdiff(unique(load_df$rhs[load_df$lhs == lv]), c(struct_nodes, used))
+        used <- c(used, ind_by[[lv]])
+    }
+
+    is_tb <- identical(opts$layout, "tb")
+    has_err <- isTRUE(opts$showErrors)
+    r2 <- if (isTRUE(opts$showR2)) state$r2 else NULL
+
+    # --- Nodes sized to their text; R2 is written inside the node ---
+    make_node <- function(v) {
+        lat <- v %in% latents; ind <- v %in% indicators
+        nm <- if (!is.null(var_labels[[v]])) as.character(var_labels[[v]]) else sub("^Mod_(.+)_x_(.+)$", "\\1 \u00d7 \\2", v)
+        pt <- if (lat) 11 else 9.5
+        lines <- amos_wrap_label(nm, width = if (lat) 14L else 12L)
+        r2_txt <- if (v %in% names(r2) && is.finite(r2[[v]])) sprintf("R\u00b2 = %.2f", r2[[v]]) else ""
+        tw <- max(vapply(lines, amos_text_w, numeric(1), pt = pt, bold = lat), if (nzchar(r2_txt)) amos_text_w(r2_txt, 8.5) else 0)
+        th <- length(lines) * pt * 1.18 / 72 + if (nzchar(r2_txt)) 0.145 else 0
+        list(name = v, lines = lines, pt = pt, r2 = r2_txt, th = th, shape = if (lat) "ellipse" else "rect",
+             kind = if (lat) "latent" else if (ind) "indicator" else "observed",
+             rx = if (lat) max(0.72, tw / 2 * 1.32) else max(if (ind) 0.40 else 0.55, tw / 2 + 0.09),
+             ry = if (lat) max(0.36, th / 2 * 1.45) else max(0.17, th / 2 + 0.06))
+    }
+    all_nodes <- c(struct_nodes, indicators)
+    nodes <- lapply(stats::setNames(all_nodes, all_nodes), make_node)
+    for (kd in c("latent", "indicator", "observed")) {
+        same <- names(nodes)[vapply(nodes, function(z) z$kind == kd, logical(1))]
+        if (length(same)) {
+            mx <- max(vapply(nodes[same], `[[`, numeric(1), "rx")); my <- max(vapply(nodes[same], `[[`, numeric(1), "ry"))
+            for (v in same) { nodes[[v]]$ry <- my; if (kd != "indicator" || is_tb) nodes[[v]]$rx <- mx }
+        }
+    }
+    for (lv in latents) if (length(ind_by[[lv]])) {
+        mx <- max(vapply(nodes[ind_by[[lv]]], `[[`, numeric(1), "rx")); for (v in ind_by[[lv]]) nodes[[v]]$rx <- mx
+    }
+
+    s_edges <- data.frame(from = layer_edges$rhs, to = layer_edges$lhs, stringsAsFactors = FALSE)
+    s_edges <- s_edges[s_edges$from %in% struct_nodes & s_edges$to %in% struct_nodes, , drop = FALSE]
+    lab_txt <- vapply(seq_len(nrow(pe)), function(i) amos_fmt_est(pe$est[i], pe$std.all[i], pe$pvalue[i], opts$estimates, opts$showSig), character(1))
+    lab_w <- max(0.4, vapply(lab_txt[pe$op == "=~" | pe$op == "~" | pe$lhs != pe$rhs], amos_text_w, numeric(1), pt = 9, bold = TRUE))
+    nodes <- amos_layout_nodes(nodes, layers, ind_by, s_edges, is_tb, has_err, lab_w)
+
+    # --- Error circles of indicators ---
+    err_r <- 0.155
+    errors <- list(); e_i <- 0L; d_i <- 0L
+    add_err <- function(v, dx, dy, lbl) {
+        nd <- nodes[[v]]; b <- amos_clip_point(nd, nd$x + dx, nd$y + dy)
+        ln <- sqrt(dx^2 + dy^2); g <- 0.18 + err_r
+        list(name = paste0("err:", v), of = v, lbl = lbl, x = b[1L] + dx / ln * g, y = b[2L] + dy / ln * g,
+             rx = err_r, ry = err_r, shape = "ellipse", bx = b[1L], by = b[2L])
+    }
+    if (has_err) for (v in indicators) {
+        e_i <- e_i + 1L; errors[[v]] <- add_err(v, nodes[[v]]$out$x, nodes[[v]]$out$y, paste0("e", e_i))
+    }
+
+    # --- Curves ---
+    boxes <- function() c(unname(nodes), unname(errors))
+    edges <- list()
+    fixed <- function(skip) Filter(function(e) !any(e$ends %in% skip), edges)
+    pick_curve <- function(n1, n2, ends, bends, w_bend, w_cross) {
+        best <- NULL; bc <- Inf
+        obst <- Filter(function(z) !(z$name %in% c(n1$name, n2$name)), boxes()); oth <- fixed(character(0))
+        for (b in bends) {
+            cv <- amos_edge_curve(n1, n2, b)
+            hit <- sum(vapply(obst, function(z) amos_hits_box(cv, z$x, z$y, z$rx, z$ry), logical(1)))
+            cost <- 30 * hit + w_bend * abs(b)
+            if (cost < bc) cost <- cost + w_cross * sum(vapply(oth, function(e) amos_n_cross(cv, e), integer(1)))
+            if (cost < bc) { bc <- cost; best <- cv }
+        }
+        best
+    }
+    lty_of <- function(p) if (isTRUE(opts$dashNonSig) && !is.na(p) && p >= 0.05) "dashed" else "solid"
+    add_edge <- function(cv, row, ends, type) {
+        edges[[length(edges) + 1L]] <<- c(cv, list(
+            ends = ends, type = type, lty = lty_of(row$pvalue),
+            label = amos_fmt_est(row$est, row$std.all, row$pvalue, opts$estimates, opts$showSig)
+        ))
+    }
+    for (i in seq_len(nrow(load_df))) {
+        a <- load_df$lhs[i]; b <- load_df$rhs[i]
+        if (!(b %in% struct_nodes)) add_edge(amos_edge_curve(nodes[[a]], nodes[[b]]), load_df[i, ], c(a, b), "loading")
+    }
+    bends <- c(0, as.vector(rbind(c(.4, .8, 1.2, 1.7, 2.3, 3), -c(.4, .8, 1.2, 1.7, 2.3, 3))))
+    st <- rbind(data.frame(from = reg_df$rhs, to = reg_df$lhs, reg_df[, c("est", "pvalue", "std.all")], stringsAsFactors = FALSE),
+                data.frame(from = so_df$lhs, to = so_df$rhs, so_df[, c("est", "pvalue", "std.all")], stringsAsFactors = FALSE),
+                { cr <- load_df[load_df$rhs %in% setdiff(struct_nodes, latents), , drop = FALSE]
+                  data.frame(from = cr$lhs, to = cr$rhs, cr[, c("est", "pvalue", "std.all")], stringsAsFactors = FALSE) })
+    st <- st[st$from != st$to, , drop = FALSE]
+    if (nrow(st) > 0L) for (i in order(abs(layers[st$to] - layers[st$from]))) {
+        a <- st$from[i]; b <- st$to[i]
+        rev_edge <- any(st$from == b & st$to == a)
+        cv <- pick_curve(nodes[[a]], nodes[[b]], c(a, b), if (rev_edge) c(.4, .8, 1.2) else bends, 0.8, 1)
+        add_edge(cv, st[i, ], c(a, b), "path")
+    }
+    if (nrow(cov_df) > 0L) {
+        cov_df <- cov_df[cov_df$lhs %in% names(nodes) & cov_df$rhs %in% names(nodes), , drop = FALSE]
+        dist <- vapply(seq_len(nrow(cov_df)), function(i) {
+            a <- nodes[[cov_df$lhs[i]]]; b <- nodes[[cov_df$rhs[i]]]; sqrt((a$x - b$x)^2 + (a$y - b$y)^2)
+        }, numeric(1))
+        for (i in order(dist)) {
+            a <- cov_df$lhs[i]; b <- cov_df$rhs[i]
+            n1 <- if (!is.null(errors[[a]])) errors[[a]] else nodes[[a]]
+            n2 <- if (!is.null(errors[[b]])) errors[[b]] else nodes[[b]]
+            cv <- pick_curve(n1, n2, c(a, b), as.vector(rbind(-c(.3, .6, 1, 1.5, 2, 2.6, 3.3, 4.2, 5.2, 6.5, 8), c(.3, .6, 1, 1.5, 2, 2.6, 3.3, 4.2, 5.2, 6.5, 8))), 0.5, 1)
+            add_edge(cv, cov_df[i, ], c(a, b), "cov")
+        }
+    }
+
+    # --- Disturbances of structural nodes: the free direction with the fewest conflicts ---
+    if (has_err) for (v in struct_nodes) if (v %in% endo_struct) {
+        lat <- nodes[[v]]$kind == "latent"
+        if (lat) d_i <- d_i + 1L else e_i <- e_i + 1L
+        lbl <- if (lat) paste0("d", d_i) else paste0("e", e_i)
+        best <- NULL; bc <- Inf
+        for (ang in c(90, 270, 60, 120, 240, 300, 0, 180, 30, 150, 210, 330) * pi / 180) {
+            cand <- add_err(v, cos(ang), sin(ang), lbl)
+            ln <- list(x = seq(cand$bx, cand$x, length.out = 8L), y = seq(cand$by, cand$y, length.out = 8L))
+            cost <- 5 * sum(vapply(edges, function(e) amos_hits_box(e, cand$x, cand$y, err_r, err_r, 0.05), logical(1))) +
+                3 * sum(vapply(edges, function(e) amos_n_cross(ln, e), integer(1))) +
+                20 * sum(vapply(boxes(), function(z) z$name != v && abs(z$x - cand$x) < z$rx + err_r + .05 && abs(z$y - cand$y) < z$ry + err_r + .05, logical(1)))
+            if (cost < bc - 1e-9) { bc <- cost; best <- cand }
+        }
+        errors[[v]] <- best
+    }
+
+    # --- Labels: the spot along each line with the least overlap ---
+    labels <- list(); lab_h <- 0.155
+    bx <- boxes()
+    err_ln <- lapply(unname(errors), function(z) list(x = seq(z$bx, z$x, length.out = 8L), y = seq(z$by, z$y, length.out = 8L)))
+    for (i in order(match(vapply(edges, `[[`, character(1), "type"), c("path", "cov", "loading")))) {
+        e <- edges[[i]]; if (!nzchar(e$label)) next
+        hw <- amos_text_w(e$label, 9, TRUE) / 2 + 0.03; hh <- lab_h / 2
+        best <- NULL; bc <- Inf
+        for (k in 6:36) {
+            x <- e$x[k]; y <- e$y[k]
+            ov <- function(z, p) max(0, z$rx + hw + p - abs(z$x - x)) * max(0, z$ry + hh + p - abs(z$y - y))
+            cost <- 200 * sum(vapply(bx, ov, numeric(1), p = 0.03)) + 200 * sum(vapply(labels, ov, numeric(1), p = 0.03)) +
+                0.05 * abs(k - 21)
+            if (cost < bc) cost <- cost + 1.5 * sum(vapply(c(edges[-i], err_ln), function(o) amos_hits_box(o, x, y, hw, hh, 0.02), logical(1)))
+            if (cost < bc) { bc <- cost; best <- list(x = x, y = y, rx = hw, ry = hh, txt = e$label) }
+        }
+        labels[[length(labels) + 1L]] <- best
+    }
+
+    # --- Title, footer, canvas size ---
+    title <- "Path Diagram"
+    if (!is.null(state$group_label) && nzchar(state$group_label)) title <- paste0(title, " \u2014 Group: ", state$group_label)
+    title <- paste0(title, " (", switch(opts$estimates, std = "Standardized Estimates", unstd = "Unstandardized Estimates",
+        both = "Standardized (Unstandardized) Estimates", none = "Model Specification"), ")")
+    legend <- c(
+        if (controls_hidden && length(state$control_orig)) paste0("Controls (hidden): ", paste(unlist(state$control_orig), collapse = ", ")),
+        if (isTRUE(opts$showSig) && !identical(opts$estimates, "none")) "* p < .05, ** p < .01, *** p < .001",
+        if (isTRUE(opts$dashNonSig) && !identical(opts$estimates, "none")) "Dashed = non-significant (p \u2265 .05)"
+    )
+    footer <- c(if (!is.null(state$fit_badge) && nzchar(state$fit_badge)) state$fit_badge, if (length(legend)) paste(legend, collapse = "  |  "))
+    footer <- unlist(lapply(footer, function(z) strwrap(z, 120L)))
+    items <- c(boxes(), labels)
+    rng <- function(k, r) range(unlist(lapply(items, function(z) z[[k]] + c(-1, 1) * z[[r]])), unlist(lapply(edges, `[[`, k)))
+    xr <- rng("x", "rx"); yr <- rng("y", "ry")
+    need <- max(amos_text_w(title, 12, TRUE), vapply(footer, amos_text_w, numeric(1), pt = 9)) + 0.4
+    W <- max(diff(xr) + 0.5, need); top <- 0.55; bot <- 0.30 + 0.19 * length(footer)
+    H <- diff(yr) + top + bot
+    sx <- (W - diff(xr)) / 2 - xr[1L]; sy <- bot - yr[1L]
+    mv <- function(z) { z$x <- z$x + sx; z$y <- z$y + sy; if (!is.null(z$bx)) { z$bx <- z$bx + sx; z$by <- z$by + sy }; z }
+    list(width = W, height = H, nodes = lapply(nodes, mv), errors = lapply(errors, mv), edges = lapply(edges, mv),
+         labels = lapply(labels, mv), title = title, footer = footer)
+}
+
+#' Image size in pixels (72 per inch) that shows the diagram without shrinking the text too much
+amos_diagram_size <- function(scene, max_width = 900) {
+    if (is.null(scene)) return(c(820, 200))
+    s <- min(1, max_width / (scene$width * 72))
+    ceiling(c(scene$width, scene$height) * 72 * s)
+}
+
+#' Count overlaps in a scene (used by the tests)
+amos_scene_overlaps <- function(scene) {
+    ov <- function(a, b) !(!is.null(a$of) && identical(a$of, b$name)) && !(!is.null(b$of) && identical(b$of, a$name)) &&
+         abs(a$x - b$x) < a$rx + b$rx - 0.01 && abs(a$y - b$y) < a$ry + b$ry - 0.01
+    pairs <- function(z) if (length(z) < 2L) 0L else sum(utils::combn(length(z), 2L, function(i) ov(z[[i[1L]]], z[[i[2L]]])))
+    bx <- c(unname(scene$nodes), unname(scene$errors))
+    c(boxes = pairs(bx), labels = pairs(scene$labels),
+      label_box = sum(vapply(scene$labels, function(l) sum(vapply(bx, ov, logical(1), b = l)), numeric(1))),
+      line_box = sum(vapply(scene$edges, function(e) sum(vapply(unname(scene$nodes), function(z)
+          !(z$name %in% e$ends) && amos_hits_box(e, z$x, z$y, z$rx, z$ry, 0), logical(1))), numeric(1))))
+}
+
+#' Draw the path diagram from a prepared diagram state
 #'
 #' @param state List containing:
 #'   - pe: parameterEstimates data.frame (filtered to selected group)
@@ -228,630 +584,52 @@ amos_draw_cov_arc <- function(x1, y1, x2, y2, bend = 0.08, col = "#000000", lty 
 #'   - opts: list(estimates, layout, theme, showErrors, showR2, showSig, dashNonSig)
 amos_render_diagram <- function(state) {
     grid::grid.newpage()
-
-    opts <- state$opts
-    if (is.null(opts$dashNonSig)) opts$dashNonSig <- TRUE
-    pal <- amos_get_palette(opts$theme)
-
-    # Background
+    pal <- amos_get_palette(state$opts$theme)
     grid::grid.rect(gp = grid::gpar(fill = pal$bg, col = NA))
-
-    pe <- state$pe
-    if (is.null(pe) || nrow(pe) == 0L) {
-        grid::grid.text(
-            "Define at least one latent factor or structural path to display the path diagram.",
-            gp = grid::gpar(col = pal$footer_col, fontsize = 11)
-        )
+    sc <- amos_diagram_scene(state)
+    if (is.null(sc)) {
+        grid::grid.text("Define at least one latent factor or structural path to display the path diagram.",
+                        gp = grid::gpar(col = pal$footer_col, fontsize = 11))
         return(invisible(NULL))
     }
-
-    ctrl_cols <- if (!is.null(state$control_cols)) as.character(state$control_cols) else character(0)
-    ctrl_orig <- if (!is.null(state$control_orig)) as.character(state$control_orig) else character(0)
-    var_labels <- list()
-    if (!is.null(state$control_labels) && length(state$control_labels) > 0L) {
-        var_labels <- state$control_labels
-    }
-    if (!is.null(state$var_labels) && length(state$var_labels) > 0L) {
-        for (k in names(state$var_labels)) {
-            var_labels[[k]] <- state$var_labels[[k]]
-        }
-    }
-    show_controls <- isTRUE(opts$showControls)
-    controls_hidden <- length(ctrl_cols) > 0L && !show_controls
-    if (controls_hidden) {
-        pe <- pe[!(pe$lhs %in% ctrl_cols | pe$rhs %in% ctrl_cols), , drop = FALSE]
-    }
-
-    load_df <- pe[pe$op == "=~", , drop = FALSE]
-    reg_df  <- pe[pe$op == "~", , drop = FALSE]
-    cov_df  <- pe[pe$op == "~~" & pe$lhs != pe$rhs, , drop = FALSE]
-
-    latents <- unique(load_df$lhs)
-    # Observed indicators exclude latent factors (fixes 2nd-order CFA)
-    indicators <- setdiff(unique(load_df$rhs), latents)
-    so_load_df <- load_df[load_df$rhs %in% latents, , drop = FALSE]
-
-    reg_nodes <- unique(c(reg_df$lhs, reg_df$rhs))
-    standalone_obs <- setdiff(reg_nodes, c(latents, indicators))
-
-    struct_nodes <- unique(c(latents, standalone_obs))
-    if (length(struct_nodes) == 0L) {
-        struct_nodes <- unique(c(pe$lhs, pe$rhs))
+    dev_w <- grid::convertWidth(grid::unit(1, "npc"), "inches", valueOnly = TRUE)
+    dev_h <- grid::convertHeight(grid::unit(1, "npc"), "inches", valueOnly = TRUE)
+    k <- min(dev_w / sc$width, dev_h / sc$height)
+    grid::pushViewport(grid::viewport(width = grid::unit(sc$width * k, "inches"), height = grid::unit(sc$height * k, "inches"),
+                                      xscale = c(0, sc$width), yscale = c(0, sc$height)))
+    on.exit(grid::popViewport(), add = TRUE)
+    u <- function(v) grid::unit(v, "native")
+    txt <- function(s, x, y, pt, col, face = "plain") grid::grid.text(s, u(x), u(y), gp = grid::gpar(fontsize = pt * k, col = col, fontface = face))
+    lines <- function(x, y, col, lwd, lty = "solid", ends = "last", len = 0.10) grid::grid.lines(u(x), u(y),
+        arrow = grid::arrow(ends = ends, type = "closed", angle = 20, length = grid::unit(len * k, "inches")),
+        gp = grid::gpar(col = col, fill = col, lwd = lwd * k, lty = lty, linejoin = "mitre"))
+    shape <- function(z, fill, border, lwd) {
+        gp <- grid::gpar(fill = fill, col = border, lwd = lwd * k)
+        if (identical(z$shape, "ellipse")) {
+            th <- seq(0, 2 * pi, length.out = 72L)
+            grid::grid.polygon(u(z$x + z$rx * cos(th)), u(z$y + z$ry * sin(th)), gp = gp)
+        } else grid::grid.rect(u(z$x), u(z$y), u(2 * z$rx), u(2 * z$ry), gp = gp)
     }
 
-    # Combine regressions + flipped second-order loadings (G =~ F1 => G -> F1) for layering
-    layer_edges <- reg_df[, c("lhs", "rhs"), drop = FALSE]
-    if (nrow(so_load_df) > 0L) {
-        so_edges <- data.frame(lhs = so_load_df$rhs, rhs = so_load_df$lhs, stringsAsFactors = FALSE)
-        layer_edges <- rbind(layer_edges, so_edges)
+    for (tp in c("loading", "cov", "path")) for (e in sc$edges) if (e$type == tp) {
+        lines(e$x, e$y, if (tp == "cov") pal$cov_col else pal$arrow_col, c(loading = 1.1, cov = 1.1, path = 1.7)[[tp]],
+              e$lty, if (tp == "cov") "both" else "last", if (tp == "path") 0.13 else 0.095)
     }
-
-    # Determine topological layers for structural nodes
-    layers <- amos_compute_layers(struct_nodes, layer_edges)
-    max_layer <- if (length(layers) > 0L) max(layers) else 0L
-
-    # Determine observed indicators belonging to each latent factor
-    ind_by_latent <- list()
-    for (lv in latents) {
-        ind_by_latent[[lv]] <- setdiff(unique(load_df$rhs[load_df$lhs == lv]), latents)
+    for (z in sc$errors) {
+        lines(c(z$x, z$bx), c(z$y, z$by), pal$err_border, 0.9, len = 0.07)
+        shape(z, pal$err_fill, pal$err_border, 1)
+        txt(z$lbl, z$x, z$y, 7.5, pal$err_border)
     }
-
-    # Determine endogenous variables (receive at least one loading or regression)
-    endo_struct <- unique(c(reg_df$lhs, so_load_df$rhs))
-    endo_all <- unique(c(indicators, endo_struct))
-
-    # Build coordinate table in canonical Left-to-Right coordinates, then rotate if Top-to-Bottom
-    is_tb <- identical(opts$layout, "tb")
-    has_left_ind <- any(vapply(struct_nodes, function(nd) {
-        nd %in% latents && layers[[nd]] == 0L && length(ind_by_latent[[nd]]) > 0L
-    }, logical(1)))
-    has_right_ind <- any(vapply(struct_nodes, function(nd) {
-        nd %in% latents && layers[[nd]] > 0L && length(ind_by_latent[[nd]]) > 0L
-    }, logical(1)))
-
-    # Horizontal slots
-    x_min <- if (isTRUE(opts$showErrors) && has_left_ind) 0.14 else 0.09
-    x_max <- if (isTRUE(opts$showErrors) && has_right_ind) 0.86 else 0.91
-
-    x_ind_left  <- x_min + 0.04
-    x_ind_right <- x_max - 0.04
-
-    x_struct_start <- if (has_left_ind) x_ind_left + 0.17 else x_min + 0.08
-    x_struct_end   <- if (has_right_ind) x_ind_right - 0.17 else x_max - 0.08
-
-    if (max_layer == 0L) {
-        # Pure CFA: center indicators around x=0.28 and latents at x=0.60,
-        # reserving x=0.68..0.90 for clean curved factor covariance arcs
-        x_ind_left     <- 0.28
-        x_struct_start <- if (has_left_ind) 0.60 else 0.50
-        x_struct_end   <- x_struct_start
+    for (l in sc$labels) grid::grid.rect(u(l$x), u(l$y), u(2 * l$rx), u(2 * l$ry), gp = grid::gpar(fill = pal$label_bg, col = NA))
+    for (l in sc$labels) txt(l$txt, l$x, l$y, 9, pal$text_col, "bold")
+    for (z in sc$nodes) {
+        lat <- identical(z$kind, "latent")
+        shape(z, if (lat) pal$latent_fill else pal$obs_fill, if (lat) pal$latent_border else pal$obs_border, if (lat) 1.7 else 1.3)
+        lh <- z$pt * 1.18 / 72; y <- z$y + z$th / 2 - lh / 2
+        for (s in z$lines) { txt(s, z$x, y, z$pt, pal$text_col, if (lat) "bold" else "plain"); y <- y - lh }
+        if (nzchar(z$r2)) txt(z$r2, z$x, z$y - z$th / 2 + 0.06, 8.5, pal$r2_col)
     }
-
-    layer_x <- function(l) {
-        if (max_layer == 0L) return(x_struct_start)
-        x_struct_start + (l / max_layer) * (x_struct_end - x_struct_start)
-    }
-
-    # Y bounds (reserve top for title, bottom for fit badge)
-    y_top <- 0.88
-    y_bot <- 0.12
-
-    nodes_list <- list()
-    add_node <- function(name, x, y, shape, rx, ry, kind) {
-        nodes_list[[name]] <<- list(name = name, x = x, y = y, shape = shape, rx = rx, ry = ry, kind = kind)
-    }
-
-    # Size scaling based on node counts (scale structural ry by max_layer_count so
-    # pure observed models with many layer-0 predictors/controls don't crowd vertically)
-    n_total_ind <- max(1L, length(indicators))
-    max_layer_count <- if (length(layers) > 0L) max(as.integer(table(layers))) else 1L
-    ind_ry <- min(0.036, max(0.017, 0.32 / max(4L, n_total_ind)))
-    ind_rx <- 0.058
-    obs_struct_ry <- min(0.040, max(0.018, 0.30 / max(4L, max_layer_count)))
-    lat_rx <- 0.072
-    lat_ry <- min(0.056, max(0.028, 0.30 / max(3L, max_layer_count)))
-
-    # Detect skip-layer regression edges (e.g., X -> Y crossing intermediate mediator layer M)
-    skip_layers_crossed <- integer(0)
-    skip_endpoint_layers <- integer(0)
-    if (nrow(reg_df) > 0L && max_layer >= 2L) {
-        for (i in seq_len(nrow(reg_df))) {
-            u <- reg_df$rhs[i]
-            v <- reg_df$lhs[i]
-            if ((u %in% names(layers)) && (v %in% names(layers))) {
-                lu <- layers[[u]]
-                lv <- layers[[v]]
-                if (abs(lv - lu) >= 2L) {
-                    lo_l <- min(lu, lv)
-                    hi_l <- max(lu, lv)
-                    skip_layers_crossed <- c(skip_layers_crossed, seq.int(lo_l + 1L, hi_l - 1L))
-                    skip_endpoint_layers <- c(skip_endpoint_layers, lo_l, hi_l)
-                }
-            }
-        }
-        skip_layers_crossed <- unique(skip_layers_crossed)
-        skip_endpoint_layers <- unique(skip_endpoint_layers)
-    }
-
-    # Check if any intermediate single-node layer will be lifted into a mediation triangle
-    lifted_mid_layers <- integer(0)
-    for (l in skip_layers_crossed) {
-        if (l > 0L && l < max_layer && sum(layers == l) == 1L) {
-            lifted_mid_layers <- c(lifted_mid_layers, l)
-        }
-    }
-
-    # Place structural nodes per layer
-    for (l in seq.int(0L, max_layer)) {
-        l_nodes <- names(layers)[layers == l]
-        k <- length(l_nodes)
-        if (k == 0L) next
-        if (k == 1L) {
-            nd_single <- l_nodes[1L]
-            if (l %in% lifted_mid_layers) {
-                # Classic Hayes/AMOS mediation triangle: lift single intermediate node M upward
-                has_mid_inds <- (nd_single %in% latents) && (length(ind_by_latent[[nd_single]]) > 0L)
-                ys <- if (has_mid_inds) 0.68 else 0.72
-            } else if (length(lifted_mid_layers) > 0L && (l %in% skip_endpoint_layers)) {
-                # Lower single-node endpoints (X, Y) so X -> Y forms clean triangle base
-                ys <- 0.36
-            } else {
-                ys <- (y_top + y_bot) / 2
-            }
-        } else {
-            pad_y <- if (k >= 5L) 0.04 else 0.08
-            ys <- seq(y_top - pad_y, y_bot + pad_y, length.out = k)
-        }
-        for (idx in seq_len(k)) {
-            nd <- l_nodes[idx]
-            is_lat <- nd %in% latents
-            add_node(
-                name = nd,
-                x = layer_x(l),
-                y = ys[idx],
-                shape = if (is_lat) "ellipse" else "rect",
-                rx = if (is_lat) lat_rx else ind_rx,
-                ry = if (is_lat) lat_ry else obs_struct_ry,
-                kind = if (is_lat) "latent" else "observed"
-            )
-        }
-    }
-
-    # Place observed indicators around their parent latent variables
-    place_indicator_group <- function(lv_list, side = "left") {
-        if (length(lv_list) == 0L) return()
-        lv_ys <- vapply(lv_list, function(lv) nodes_list[[lv]]$y, numeric(1))
-        ord <- order(lv_ys, decreasing = TRUE)
-        lv_list <- lv_list[ord]
-
-        all_inds <- character(0)
-        for (lv in lv_list) {
-            inds <- setdiff(ind_by_latent[[lv]], names(nodes_list))
-            all_inds <- c(all_inds, inds)
-        }
-        m <- length(all_inds)
-        if (m == 0L) return()
-
-        ys <- if (m == 1L) (y_top + y_bot) / 2 else seq(y_top - 0.03, y_bot + 0.03, length.out = m)
-        x_pos <- if (identical(side, "left")) x_ind_left else x_ind_right
-        for (i in seq_len(m)) {
-            add_node(
-                name = all_inds[i],
-                x = x_pos,
-                y = ys[i],
-                shape = "rect",
-                rx = ind_rx,
-                ry = ind_ry,
-                kind = "indicator"
-            )
-        }
-    }
-
-    left_lvs <- Filter(function(lv) layers[[lv]] == 0L, latents)
-    right_lvs <- Filter(function(lv) layers[[lv]] == max_layer && max_layer > 0L, latents)
-    mid_lvs <- setdiff(latents, c(left_lvs, right_lvs))
-
-    place_indicator_group(left_lvs, side = "left")
-    place_indicator_group(right_lvs, side = "right")
-
-    # Mediator latent indicators: place neatly above or below the mediator latent
-    for (mlv in mid_lvs) {
-        inds <- setdiff(ind_by_latent[[mlv]], names(nodes_list))
-        m <- length(inds)
-        if (m == 0L) next
-        parent <- nodes_list[[mlv]]
-        place_above <- parent$y >= 0.50
-        y_ind <- if (place_above) min(0.91, parent$y + 0.16) else max(0.09, parent$y - 0.16)
-        span <- min(0.28, 0.098 * (m - 1L))
-        xs <- if (m == 1L) parent$x else seq(parent$x - span / 2, parent$x + span / 2, length.out = m)
-        for (i in seq_len(m)) {
-            add_node(
-                name = inds[i],
-                x = xs[i],
-                y = y_ind,
-                shape = "rect",
-                rx = ind_rx * 0.85,
-                ry = ind_ry * 0.90,
-                kind = "indicator"
-            )
-        }
-    }
-
-    # Helper to map canonical LR (x, y) to actual canvas (x, y) supporting Top-to-Bottom
-    map_pt <- function(x, y) {
-        if (!is_tb) return(c(x, y))
-        c(y, 1.0 - x)
-    }
-
-    # Build mapped node positions
-    mapped <- list()
-    for (nm in names(nodes_list)) {
-        nd <- nodes_list[[nm]]
-        pt <- map_pt(nd$x, nd$y)
-        mapped[[nm]] <- list(
-            name = nd$name,
-            x = pt[1L],
-            y = pt[2L],
-            shape = nd$shape,
-            rx = if (is_tb) max(nd$ry * 1.25, 0.045) else nd$rx,
-            ry = if (is_tb) max(nd$rx * 0.55, 0.028) else nd$ry,
-            kind = nd$kind
-        )
-    }
-
-    # Helper: decide solid vs dashed line style (fixed parameters have NA p-value => solid)
-    edge_lty <- function(pval) {
-        if (isTRUE(opts$dashNonSig) && !is.null(pval) && !is.na(pval) && pval >= 0.05) {
-            return("dashed")
-        }
-        "solid"
-    }
-
-    # Helper: check if straight segment p1 -> p2 passes close to any intermediate node
-    seg_passes_near_node <- function(p1, p2, exclude_nms) {
-        dx <- p2[1L] - p1[1L]
-        dy <- p2[2L] - p1[2L]
-        len_sq <- dx * dx + dy * dy
-        if (len_sq < 1e-8) return(FALSE)
-        for (wnm in names(mapped)) {
-            if (wnm %in% exclude_nms) next
-            nw <- mapped[[wnm]]
-            t_proj <- ((nw$x - p1[1L]) * dx + (nw$y - p1[2L]) * dy) / len_sq
-            if (t_proj < 0.05 || t_proj > 0.95) next
-            px <- p1[1L] + t_proj * dx
-            py <- p1[2L] + t_proj * dy
-            if (abs(nw$x - px) < (nw$rx + 0.022) && abs(nw$y - py) < (nw$ry + 0.022)) {
-                return(TRUE)
-            }
-        }
-        FALSE
-    }
-
-    # Helper: draw a gently curved single-headed Bezier regression arrow (avoids crossing intermediate nodes)
-    draw_curved_reg_arrow <- function(p1, p2, bend = -0.14, col = "#000000", lty = "solid", label = "", label_bg = "#FFFFFF", text_col = "#000000") {
-        mx <- (p1[1L] + p2[1L]) / 2
-        my <- (p1[2L] + p2[2L]) / 2
-        dx <- p2[1L] - p1[1L]
-        dy <- p2[2L] - p1[2L]
-        len <- sqrt(dx * dx + dy * dy)
-        if (len < 1e-6) return()
-        nx <- -dy / len
-        ny <- dx / len
-        cx <- mx + nx * bend
-        cy <- my + ny * bend
-        # Keep control point inside plot canvas
-        if (cy < 0.08 || cy > 0.92 || cx < 0.06 || cx > 0.94) {
-            cx <- mx - nx * bend
-            cy <- my - ny * bend
-        }
-        t_seq <- seq(0, 1, length.out = 30L)
-        bx <- (1 - t_seq)^2 * p1[1L] + 2 * (1 - t_seq) * t_seq * cx + t_seq^2 * p2[1L]
-        by <- (1 - t_seq)^2 * p1[2L] + 2 * (1 - t_seq) * t_seq * cy + t_seq^2 * p2[2L]
-        grid::grid.lines(
-            x = grid::unit(bx, "npc"),
-            y = grid::unit(by, "npc"),
-            arrow = grid::arrow(ends = "last", type = "closed", length = grid::unit(0.10, "inches"), angle = 22),
-            gp = grid::gpar(col = col, fill = col, lwd = 1.7, lty = lty)
-        )
-        if (nzchar(label)) {
-            mid_x <- 0.25 * p1[1L] + 0.5 * cx + 0.25 * p2[1L]
-            mid_y <- 0.25 * p1[2L] + 0.5 * cy + 0.25 * p2[2L]
-            amos_draw_edge_label(mid_x, mid_y, label, bg = label_bg, col = text_col, cex = 0.74)
-        }
-    }
-
-    # --- Header Title ---
-    title_txt <- "Path Diagram"
-    if (!is.null(state$group_label) && nzchar(state$group_label)) {
-        title_txt <- paste0(title_txt, " — Group: ", state$group_label)
-    }
-    est_tag <- switch(
-        opts$estimates,
-        std = "Standardized Estimates",
-        unstd = "Unstandardized Estimates",
-        both = "Standardized (Unstandardized) Estimates",
-        none = "Model Specification"
-    )
-    grid::grid.text(
-        label = paste0(title_txt, " (", est_tag, ")"),
-        x = grid::unit(0.5, "npc"),
-        y = grid::unit(0.965, "npc"),
-        gp = grid::gpar(col = pal$text_col, fontsize = 11, fontface = "bold")
-    )
-
-    # --- 1. Draw Factor Loading Arrows (Latent -> Indicator or 2nd-Order -> 1st-Order) ---
-    if (nrow(load_df) > 0L) {
-        for (i in seq_len(nrow(load_df))) {
-            u <- load_df$lhs[i]
-            v <- load_df$rhs[i]
-            if (!(u %in% names(mapped)) || !(v %in% names(mapped))) next
-            n1 <- mapped[[u]]
-            n2 <- mapped[[v]]
-            p1 <- amos_clip_point(n1$x, n1$y, n2$x, n2$y, n1$rx, n1$ry, n1$shape)
-            p2 <- amos_clip_point(n2$x, n2$y, n1$x, n1$y, n2$rx, n2$ry, n2$shape)
-            is_so <- v %in% latents
-
-            grid::grid.lines(
-                x = grid::unit(c(p1[1L], p2[1L]), "npc"),
-                y = grid::unit(c(p1[2L], p2[2L]), "npc"),
-                arrow = grid::arrow(type = "closed", length = grid::unit(if (is_so) 0.095 else 0.085, "inches"), angle = 20),
-                gp = grid::gpar(col = pal$arrow_col, fill = pal$arrow_col, lwd = if (is_so) 1.55 else 1.2, lty = edge_lty(load_df$pvalue[i]))
-            )
-
-            lbl <- amos_fmt_est(load_df$est[i], load_df$std.all[i], load_df$pvalue[i], opts$estimates, opts$showSig)
-            if (nzchar(lbl)) {
-                lx <- p1[1L] + (if (is_so) 0.50 else 0.56) * (p2[1L] - p1[1L])
-                ly <- p1[2L] + (if (is_so) 0.50 else 0.56) * (p2[2L] - p1[2L])
-                amos_draw_edge_label(lx, ly, lbl, bg = pal$label_bg, col = pal$text_col, cex = if (is_so) 0.72 else 0.68)
-            }
-        }
-    }
-
-    # --- 2. Draw Structural Regression Arrows (Predictor -> Outcome) ---
-    if (nrow(reg_df) > 0L) {
-        t_cycle <- c(0.42, 0.56, 0.48)
-        target_counter <- list()
-        for (i in seq_len(nrow(reg_df))) {
-            u <- reg_df$rhs[i]
-            v <- reg_df$lhs[i]
-            if (!(u %in% names(mapped)) || !(v %in% names(mapped))) next
-            n1 <- mapped[[u]]
-            n2 <- mapped[[v]]
-            p1 <- amos_clip_point(n1$x, n1$y, n2$x, n2$y, n1$rx, n1$ry, n1$shape)
-            p2 <- amos_clip_point(n2$x, n2$y, n1$x, n1$y, n2$rx, n2$ry, n2$shape)
-            lbl <- amos_fmt_est(reg_df$est[i], reg_df$std.all[i], reg_df$pvalue[i], opts$estimates, opts$showSig)
-
-            is_skip <- (u %in% names(layers)) && (v %in% names(layers)) && (abs(layers[[v]] - layers[[u]]) >= 2L)
-            if (is_skip && seg_passes_near_node(p1, p2, c(u, v))) {
-                bend_dir <- if (!is_tb) -0.15 else 0.15
-                draw_curved_reg_arrow(
-                    p1, p2,
-                    bend = bend_dir,
-                    col = pal$arrow_col,
-                    lty = edge_lty(reg_df$pvalue[i]),
-                    label = lbl,
-                    label_bg = pal$label_bg,
-                    text_col = pal$text_col
-                )
-            } else {
-                grid::grid.lines(
-                    x = grid::unit(c(p1[1L], p2[1L]), "npc"),
-                    y = grid::unit(c(p1[2L], p2[2L]), "npc"),
-                    arrow = grid::arrow(type = "closed", length = grid::unit(0.10, "inches"), angle = 22),
-                    gp = grid::gpar(col = pal$arrow_col, fill = pal$arrow_col, lwd = 1.7, lty = edge_lty(reg_df$pvalue[i]))
-                )
-
-                if (nzchar(lbl)) {
-                    cnt <- if (is.null(target_counter[[v]])) 1L else target_counter[[v]] + 1L
-                    target_counter[[v]] <- cnt
-                    t_pos <- t_cycle[((cnt - 1L) %% length(t_cycle)) + 1L]
-                    lx <- p1[1L] + t_pos * (p2[1L] - p1[1L])
-                    ly <- p1[2L] + t_pos * (p2[2L] - p1[2L])
-                    amos_draw_edge_label(lx, ly, lbl, bg = pal$label_bg, col = pal$text_col, cex = 0.74)
-                }
-            }
-        }
-    }
-
-    # --- 3. Draw Double-Headed Covariance Arcs (Distance-scaled outward bend) ---
-    if (nrow(cov_df) > 0L) {
-        for (i in seq_len(nrow(cov_df))) {
-            u <- cov_df$lhs[i]
-            v <- cov_df$rhs[i]
-            if (!(u %in% names(mapped)) || !(v %in% names(mapped))) next
-            n1 <- mapped[[u]]
-            n2 <- mapped[[v]]
-
-            same_col <- abs(n1$x - n2$x) < 0.05
-            # Normalize ordering so normal vector always points consistently outward
-            if (same_col && n1$y < n2$y) {
-                tmp <- n1; n1 <- n2; n2 <- tmp
-            } else if (!same_col && n1$x > n2$x) {
-                tmp <- n1; n1 <- n2; n2 <- tmp
-            }
-
-            dist <- sqrt((n2$x - n1$x)^2 + (n2$y - n1$y)^2)
-            sign <- if (same_col) {
-                if (n1$x < 0.5) -1 else 1
-            } else {
-                if ((n1$y + n2$y) / 2 > 0.70) -1 else 1
-            }
-            bend <- sign * (0.065 + 0.16 * dist)
-
-            p1 <- amos_clip_point(n1$x, n1$y, n2$x, n2$y, n1$rx, n1$ry, n1$shape)
-            p2 <- amos_clip_point(n2$x, n2$y, n1$x, n1$y, n2$rx, n2$ry, n2$shape)
-            lbl <- amos_fmt_est(cov_df$est[i], cov_df$std.all[i], cov_df$pvalue[i], opts$estimates, opts$showSig)
-
-            amos_draw_cov_arc(
-                p1[1L], p1[2L], p2[1L], p2[2L],
-                bend = bend, col = pal$cov_col, lty = edge_lty(cov_df$pvalue[i]),
-                label = lbl, label_bg = pal$label_bg
-            )
-        }
-    }
-
-    # --- 4. Draw Error / Disturbance Circles (AMOS signature, collision-free) ---
-    if (isTRUE(opts$showErrors)) {
-        e_idx <- 0L
-        d_idx <- 0L
-        err_r <- 0.017
-        for (nm in endo_all) {
-            if (!(nm %in% names(mapped))) next
-            nd <- mapped[[nm]]
-            is_lat <- identical(nd$kind, "latent")
-            is_struct <- !identical(nd$kind, "indicator")
-            if (is_lat) {
-                d_idx <- d_idx + 1L
-                elbl <- paste0("d", d_idx)
-            } else {
-                e_idx <- e_idx + 1L
-                elbl <- paste0("e", e_idx)
-            }
-
-            if (!is_tb) {
-                if (is_struct) {
-                    # Place error/disturbance circle ABOVE all structural nodes (latent & observed)
-                    # so observed mediators never collide with outgoing M -> Y arrows
-                    ex <- nd$x
-                    ey <- min(0.92, nd$y + nd$ry + 0.048)
-                } else if (nd$x < 0.45) {
-                    ex <- max(0.035, nd$x - nd$rx - 0.048)
-                    ey <- nd$y
-                } else {
-                    ex <- min(0.965, nd$x + nd$rx + 0.048)
-                    ey <- nd$y
-                }
-            } else {
-                if (is_struct) {
-                    # In TB mode, place disturbance/error to the left of structural nodes
-                    ex <- max(0.045, nd$x - nd$rx - 0.045)
-                    ey <- nd$y
-                } else if (nd$y > 0.55) {
-                    ex <- nd$x
-                    ey <- min(0.92, nd$y + nd$ry + 0.042)
-                } else {
-                    ex <- nd$x
-                    ey <- max(0.09, nd$y - nd$ry - 0.042)
-                }
-            }
-
-            ep1 <- amos_clip_point(ex, ey, nd$x, nd$y, err_r, err_r, "circle")
-            ep2 <- amos_clip_point(nd$x, nd$y, ex, ey, nd$rx, nd$ry, nd$shape)
-            grid::grid.lines(
-                x = grid::unit(c(ep1[1L], ep2[1L]), "npc"),
-                y = grid::unit(c(ep1[2L], ep2[2L]), "npc"),
-                arrow = grid::arrow(type = "closed", length = grid::unit(0.06, "inches"), angle = 22),
-                gp = grid::gpar(col = pal$err_border, fill = pal$err_border, lwd = 1.0)
-            )
-
-            amos_draw_ellipse(ex, ey, err_r, err_r * 1.25, fill = pal$err_fill, border = pal$err_border, lwd = 1.1)
-            grid::grid.text(
-                label = elbl,
-                x = grid::unit(ex, "npc"),
-                y = grid::unit(ey, "npc"),
-                gp = grid::gpar(col = pal$err_border, fontsize = 7.2)
-            )
-        }
-    }
-
-    # --- 5. Draw Nodes on Top (Ovals & Rectangles) + Non-overlapping R^2 Badges ---
-    r2_vec <- state$r2
-    for (nm in names(mapped)) {
-        nd <- mapped[[nm]]
-        if (identical(nd$shape, "ellipse")) {
-            amos_draw_ellipse(nd$x, nd$y, nd$rx, nd$ry, fill = pal$latent_fill, border = pal$latent_border, lwd = 1.7)
-        } else {
-            amos_draw_rect(nd$x, nd$y, nd$rx, nd$ry, fill = pal$obs_fill, border = pal$obs_border, lwd = 1.4)
-        }
-
-        pretty_nm <- if (length(var_labels) > 0L && (nm %in% names(var_labels))) {
-            as.character(var_labels[[nm]])
-        } else if (grepl("^Mod_(.+)_x_(.+)$", nm)) {
-            sub("^Mod_(.+)_x_(.+)$", "\\1 × \\2", nm)
-        } else {
-            nm
-        }
-        disp_name <- if (nchar(pretty_nm) > 16L) paste0(substr(pretty_nm, 1L, 14L), "..") else pretty_nm
-        grid::grid.text(
-            label = disp_name,
-            x = grid::unit(nd$x, "npc"),
-            y = grid::unit(nd$y, "npc"),
-            gp = grid::gpar(
-                col = pal$text_col,
-                fontsize = if (identical(nd$shape, "ellipse")) 9.5 else 8.2,
-                fontface = if (identical(nd$shape, "ellipse")) "bold" else "plain"
-            )
-        )
-
-        # Place R^2 opposite the error/disturbance circle to prevent overlaps
-        if (isTRUE(opts$showR2) && !is.null(r2_vec) && (nm %in% names(r2_vec))) {
-            r2_val <- r2_vec[[nm]]
-            if (!is.na(r2_val)) {
-                is_struct <- !identical(nd$kind, "indicator")
-                if (!is_tb) {
-                    if (is_struct) {
-                        rx_pos <- nd$x + nd$rx * 0.65
-                        ry_pos <- nd$y - nd$ry - 0.010
-                        just_pos <- c("left", "top")
-                    } else if (nd$x < 0.45) {
-                        rx_pos <- nd$x + nd$rx * 0.85
-                        ry_pos <- nd$y + nd$ry + 0.008
-                        just_pos <- c("left", "bottom")
-                    } else {
-                        rx_pos <- nd$x - nd$rx * 0.85
-                        ry_pos <- nd$y + nd$ry + 0.008
-                        just_pos <- c("right", "bottom")
-                    }
-                } else {
-                    if (is_struct) {
-                        rx_pos <- nd$x + nd$rx + 0.010
-                        ry_pos <- nd$y
-                        just_pos <- c("left", "center")
-                    } else {
-                        rx_pos <- nd$x + nd$rx * 0.70
-                        ry_pos <- nd$y + nd$ry + 0.008
-                        just_pos <- c("left", "bottom")
-                    }
-                }
-                grid::grid.text(
-                    label = sprintf("R²=%.2f", r2_val),
-                    x = grid::unit(rx_pos, "npc"),
-                    y = grid::unit(ry_pos, "npc"),
-                    just = just_pos,
-                    gp = grid::gpar(col = pal$r2_col, fontsize = 7.4, fontface = "bold")
-                )
-            }
-        }
-    }
-
-    # --- 6. Footer Fit Badge & Legend ---
-    if (!is.null(state$fit_badge) && nzchar(state$fit_badge)) {
-        grid::grid.text(
-            label = state$fit_badge,
-            x = grid::unit(0.5, "npc"),
-            y = grid::unit(0.036, "npc"),
-            gp = grid::gpar(col = pal$footer_col, fontsize = 8.2)
-        )
-    }
-    legend_parts <- character(0)
-    if (controls_hidden && length(ctrl_orig) > 0L) {
-        legend_parts <- c(legend_parts, paste0("Controls (hidden): ", paste(ctrl_orig, collapse = ", ")))
-    }
-    if (isTRUE(opts$showSig) && !identical(opts$estimates, "none")) {
-        legend_parts <- c(legend_parts, "* p < .05, ** p < .01, *** p < .001")
-    }
-    if (isTRUE(opts$dashNonSig) && !identical(opts$estimates, "none")) {
-        legend_parts <- c(legend_parts, "Dashed = non-significant (p ≥ .05)")
-    }
-    if (length(legend_parts) > 0L) {
-        grid::grid.text(
-            label = paste(legend_parts, collapse = "  |  "),
-            x = grid::unit(0.98, "npc"),
-            y = grid::unit(0.012, "npc"),
-            just = c("right", "bottom"),
-            gp = grid::gpar(col = pal$footer_col, fontsize = 6.9)
-        )
-    }
-
+    txt(sc$title, sc$width / 2, sc$height - 0.24, 12, pal$text_col, "bold")
+    for (i in seq_along(sc$footer)) txt(sc$footer[i], sc$width / 2, 0.10 + 0.19 * (length(sc$footer) - i) + 0.04, 9, pal$footer_col)
     invisible(TRUE)
 }
