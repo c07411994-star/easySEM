@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave v1.8.4: Comprehensive Verification Test Suite (run with R + lavaan)
+# pathweave v1.8.5: Comprehensive Verification Test Suite (run with R + lavaan)
 # Tests:
 #   1. Model syntax builder + automatic mediation + 2nd-order CFA syntax
 #   2. Full SEM + Mediation + Standardized CIs + Zhao et al. (2010) classification
@@ -1612,7 +1612,7 @@ if (has_jmv && has_pkg) {
     r_18b <- both_18(d_18, obsVars = names(d_18), showNormality = TRUE,
         mediations = list(list(predictor = list("x"), mediator = list(list("m")), outcome = list("y"))),
         moderations = list(list(predictor = list("x"), outcome = list("m"), moderator = list("w"))))
-    chk_18 <- function(r, v) grepl(paste0("Please check: '", v, "'"), gsub("&#39;", "'", r$modelInfo$content), fixed = TRUE)
+    chk_18 <- function(r, v) grepl(paste0("'", v, "' is set to Nominal and has"), gsub("&#39;", "'", r$modelInfo$content), fixed = TRUE)
     stopifnot(chk_18(r_18b[[2]], "x"), chk_18(r_18b[[2]], "w"), !chk_18(r_18b[[2]], "y"), !chk_18(r_18b[[1]], "x"))
     # 18c. Likert items with an unused category
     set.seed(181); eta_18 <- matrix(stats::rnorm(600), 300); eta_18[, 2] <- 0.6 * eta_18[, 1] + eta_18[, 2]
@@ -1645,7 +1645,30 @@ if (has_jmv && has_pkg) {
         stopifnot(length(sc_19$nodes) == length(unique(names(sc_19$nodes))))
     }
     stopifnot(identical(amos_wrap_label("support \u00d7 autonomy_p1", 12L), c("support \u00d7", "autonomy_p1")))
-    cat("[PASS] Test 19 passed.\n\n=== ALL 19 pathweave v1.8.4 TESTS PASSED SUCCESSFULLY! ===\n")
+    cat("[PASS] Test 19 passed.\n")
+
+    cat("\n[Test 20] Warnings about variable types & one plot per interaction...\n")
+    set.seed(20); n_20 <- 300L
+    d_20 <- data.frame(x = stats::rnorm(n_20), w = stats::rnorm(n_20), sex = rep(0:1, 150), load = c(rep(1:7, 42), rep(2, 5), 9),
+                       own = rep(c("Public", "Private", "NGO"), 100), stringsAsFactors = TRUE)
+    d_20$m <- 0.4 * d_20$x + 0.4 * d_20$x * d_20$w + stats::rnorm(n_20)
+    d_20$y <- 0.4 * d_20$m + stats::rnorm(n_20)
+    fit_20 <- function(d, ...) pathweave::pathweave(data = d, obsVars = c("x", "w", "m", "y"), controlVars = c("sex", "load", "own"),
+        paths = list(list(from = "x", to = "m", label = ""), list(from = "m", to = "y", label = ""), list(from = "x", to = "y", label = "")),
+        moderations = list(list(predictor = "x", outcome = "y", moderator = "w"), list(predictor = "x", outcome = "m", moderator = "w")), ...)
+    r_20 <- fit_20(as_jamovi(d_20)); h_20 <- r_20$modelInfo$content
+    stopifnot(grepl("Please check your variable types", h_20), grepl("'load' is set to Nominal or Ordinal, so its 8 values", h_20), grepl("9: n = 1", h_20))
+    stopifnot(!grepl("Control variable 'sex' is set|Control variable 'own' is set", h_20), regexpr("Please check", h_20) < regexpr("Sample Size", h_20))
+    stopifnot(!grepl("Please check", fit_20(d_20)$modelInfo$content))            # numeric load: no warning
+    note_20 <- r_20$regressionsTable$notes[["slopesNote"]]$note
+    stopifnot(length(r_20$modPlot$state$panels) == 1L, r_20$modPlot$state$panels[[1L]]$y == "m", grepl("Not shown: x \u2192 y by w", note_20))
+    r_20a <- fit_20(d_20, slopesSigOnly = FALSE)
+    stopifnot(length(r_20a$modPlot$state$panels) == 2L, r_20a$modPlot$height == 920)
+    stopifnot(length(fit_20(d_20, slopesSigOnly = FALSE, modPlotIndex = 1)$modPlot$state$panels) == 1L)
+    png_20 <- file.path(out_dir, "modplot_all.png")
+    grDevices::png(png_20, width = 1440, height = 1840, res = 144); amos_render_moderation_plot(r_20a$modPlot$state); grDevices::dev.off()
+    stopifnot(file.info(png_20)$size > 10000)
+    cat("[PASS] Test 20 passed.\n\n=== ALL 20 pathweave v1.8.5 TESTS PASSED SUCCESSFULLY! ===\n")
 } else {
     cat("[SKIP] Tests 10-14 and 17 (jmvcore integration) skipped (jmvcore or installed pathweave package not available locally).\n")
 }

@@ -274,6 +274,23 @@ amos_prepare_controls <- function(
                     "Categorical control '", v_disp, "' auto dummy-coded (ref: ", ref_lvl, "): ",
                     paste(created_disp, collapse = ", "), "."
                 ))
+                # Numbers stored as Nominal may be amounts rather than categories
+                if (length(lvls) > 2L && !anyNA(suppressWarnings(as.numeric(lvls)))) {
+                    notes <- c(notes, paste0(
+                        "Please check: control variable '", v_disp, "' is set to Nominal or Ordinal, so its ", length(lvls),
+                        " values were treated as separate categories (", length(created_disp), " dummy variables). ",
+                        "If it is an amount or a score, set it to Continuous in jamovi. The results can differ."
+                    ))
+                }
+                n_lvl <- table(factor(as.character(raw), levels = lvls))
+                few <- n_lvl[n_lvl > 0L & n_lvl < 5L]
+                if (length(few) > 0L) {
+                    notes <- c(notes, paste0(
+                        "Please check: control variable '", v_disp, "' has categories with fewer than 5 cases (",
+                        paste0(names(few), ": n = ", as.integer(few), collapse = "; "),
+                        "). Their estimates are unstable; consider combining categories."
+                    ))
+                }
             } else {
                 notes <- c(notes, paste0("Control variable '", v_disp, "' had zero-variance dummy codes; skipped."))
             }

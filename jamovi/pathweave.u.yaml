@@ -70,6 +70,8 @@ children:
             name: controlVars
             height: small
             isTarget: true
+          - type: Label
+            label: "Scores: Continuous. Categories: Nominal."
       - type: TargetLayoutBox
         label: "Grouping Variable"
         children:

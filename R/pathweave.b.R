@@ -1,5 +1,5 @@
 # ==============================================================================
-# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.4
+# pathweave: Main jamovi Analysis Implementation (R6 Class) — v1.8.5
 # ==============================================================================
 
 pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
@@ -545,7 +545,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 self$results$modMedTable$setVisible(FALSE)
                 self$results$modPlot$setVisible(FALSE)
                 self$results$modelInfo$setContent(private$.formatHtmlNotice(
-                    "pathweave v1.8.4 — Quick Start",
+                    "pathweave v1.8.5 — Quick Start",
                     paste0(
                         "<p style='margin:0;'>Build your model with zero-typing drag-and-drop on the left panel:</p>",
                         "<ul style='margin:6px 0 0 18px; padding:0;'>",
@@ -1026,6 +1026,9 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     "</div>"
                 )
             }
+            is_alert <- grepl("^Please check: ", notes)
+            alerts <- unique(sub("^Please check: ", "", notes[is_alert]))
+            notes <- notes[!is_alert]
             if (length(notes) > 0L) {
                 info_html <- paste0(
                     info_html,
@@ -1046,11 +1049,21 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                 )
             }
 
-            self$results$modelInfo$setContent(private$.formatHtmlNotice(
+            # Points the user should act on come first, in their own box
+            alert_html <- if (length(alerts) > 0L) paste0(
+                private$.formatHtmlNotice(
+                    "⚠ Please check your variable types",
+                    paste0("<ul style='margin:0 0 0 18px; padding:0;'>",
+                           paste0("<li>", toupper(substr(alerts, 1L, 1L)), substring(alerts, 2L), "</li>", collapse = ""), "</ul>"),
+                    tone = "warn"
+                ),
+                "<div style='height:8px;'></div>"
+            ) else ""
+            self$results$modelInfo$setContent(paste0(alert_html, private$.formatHtmlNotice(
                 "Model Information",
                 info_html,
                 tone = if (!converged || nrow(neg_vars) > 0L) "warn" else "ok"
-            ))
+            )))
 
             # --- 2. Model Fit Summary Table ---
             chisq_val <- private$.safeFitVal(fm, c("chisq.scaled", "chisq"))
@@ -1514,7 +1527,8 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     if ((isTRUE(opts$showSimpleSlopes) || isTRUE(opts$showModPlot)) && nrow(slopes_show) < nrow(slopes_df)) {
                         self$results$regressionsTable$setNote("slopesNote", paste0(
                             if (nrow(slopes_show) == 0L) "No interaction was significant (p < .05), so simple slopes and the interaction plot are not shown."
-                            else "Simple slopes and the interaction plot are shown only for significant interactions (p < .05).",
+                            else paste0("Simple slopes and plots are shown only for significant interactions (p < .05). Not shown: ",
+                                paste(unique(paste0(slopes_df$path_label, " by ", slopes_df$moderator)[!(slopes_df$mod_index %in% slopes_show$mod_index)]), collapse = "; "), "."),
                             " To show all, untick 'Simple slopes & plot only if interaction p < .05' under 2. One-Step Moderation."
                         ))
                     }
@@ -1607,10 +1621,15 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
 
                 if (isTRUE(opts$showModPlot) && !is.null(slopes_show) && nrow(slopes_show) > 0L) {
                     self$results$modPlot$setVisible(TRUE)
-                    sel_m <- max(1L, min(as.integer(opts$modPlotIndex), length(mod_prep$mod_specs)))
-                    if (!(sel_m %in% slopes_show$mod_index)) sel_m <- slopes_show$mod_index[1L]
+                    # 0 = one plot for every interaction shown in the simple slopes table
+                    plot_mods <- unique(slopes_show$mod_index)
+                    if (as.integer(opts$modPlotIndex) >= 1L) {
+                        sel_m <- min(as.integer(opts$modPlotIndex), length(mod_prep$mod_specs))
+                        plot_mods <- if (sel_m %in% plot_mods) sel_m else plot_mods[1L]
+                    }
                     sel_g <- max(1L, min(as.integer(opts$diagramGroup), n_groups))
                     g_lbl_plot <- if (has_group) resolve_grp(sel_g) else ""
+                    panels <- lapply(plot_mods, function(sel_m) {
                     sub_sl <- slopes_df[slopes_df$mod_index == sel_m & slopes_df$group == g_lbl_plot, , drop = FALSE]
                     if (nrow(sub_sl) == 0L) sub_sl <- slopes_df[slopes_df$mod_index == sel_m, , drop = FALSE]
 
@@ -1642,7 +1661,7 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                     bw_rows <- rg[rg$lhs == sp_sel$y & rg$rhs == sp_sel$w & rg$group == sel_g, , drop = FALSE]
                     b_w_val <- if (nrow(bw_rows) > 0L && !is.na(bw_rows$est[1L])) as.numeric(bw_rows$est[1L]) else 0.0
 
-                    self$results$modPlot$setState(list(
+                    list(
                         x           = disp_v(sp_sel$x),
                         y           = disp_v(sp_sel$y),
                         w           = disp_v(sp_sel$w),
@@ -1656,7 +1675,10 @@ pathweaveClass <- if (requireNamespace("jmvcore", quietly = TRUE)) R6::R6Class(
                         x_mean      = x_mean_plot,
                         se_method   = slopes_se_method,
                         slopes_df   = sub_sl
-                    ))
+                    )
+                    })
+                    self$results$modPlot$setState(list(panels = panels))
+                    self$results$modPlot$setSize(720, 460 * length(panels))
                 } else {
                     self$results$modPlot$setVisible(FALSE)
                 }

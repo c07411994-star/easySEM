@@ -10,7 +10,7 @@
 - **Mediation**: indirect effects are detected from the paths you draw (simple, parallel, and serial), with bootstrap confidence intervals.
 - **Moderation**: drag X, Y, and W. Observed interactions are mean-centered; latent interactions use double-mean-centered product indicators. Simple slopes and the plot are shown for significant interactions, or for all on request.
 - **Moderated mediation**: index of moderated mediation, or conditional indirect effects when W moderates both stages.
-- **Control variables**: one box, with automatic dummy coding of categorical controls.
+- **Control variables**: one box, with automatic dummy coding of categorical controls. Set amounts and scores (such as age or caseload) to Continuous in jamovi and categories to Nominal: jamovi imports whole numbers with fewer than 50 distinct values as Nominal, and a Nominal control with 10 or fewer values is split into dummy variables. pathweave shows a warning when this happens.
 - **Measurement quality**: Cronbach's alpha, CR, AVE, Fornell-Larcker, and HTMT.
 - **Multi-group invariance**, including ordinal and binary items.
 - **Diagnostics**: Mardia's test, Mahalanobis distance, residuals, and modification indices.

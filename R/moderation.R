@@ -1434,7 +1434,18 @@ amos_compute_std_interaction <- function(
 #'
 #' @param state List(x, y, w, group_label, b_w, int_est, int_z, int_p, sd_x, slopes_df, centered, x_mean, se_method)
 amos_render_moderation_plot <- function(state) {
-    grid::grid.newpage()
+    # Several interactions are drawn one below the other
+    if (!is.null(state$panels)) {
+        grid::grid.newpage()
+        n <- length(state$panels)
+        for (i in seq_len(n)) {
+            grid::pushViewport(grid::viewport(y = grid::unit(1 - (i - 0.5) / n, "npc"), height = grid::unit(1 / n, "npc")))
+            amos_render_moderation_plot(c(state$panels[[i]], list(in_panel = TRUE)))
+            grid::popViewport()
+        }
+        return(invisible(TRUE))
+    }
+    if (!isTRUE(state$in_panel)) grid::grid.newpage()
     grid::grid.rect(gp = grid::gpar(fill = "#FFFFFF", col = NA))
 
     if (is.null(state) || is.null(state$slopes_df) || nrow(state$slopes_df) == 0L) {
@@ -1607,40 +1618,31 @@ amos_render_moderation_plot <- function(state) {
         )
     }
 
-    # Legend box (top-left inside plot area, dynamically sized so binary labels never clip)
+    grid::popViewport()
+
+    # Legend in one row between the subtitle and the plot, so that it never covers a line
     leg_labels <- vapply(seq_len(nrow(sl)), function(i) {
         sprintf("%s: B = %.2f%s", sl$level[i], sl$slope[i], stars_fn(sl$pvalue[i]))
     }, character(1))
-    max_chars <- max(nchar(leg_labels), 12L)
-    box_w <- min(0.92, max(0.38, 0.12 + max_chars * 0.0145))
-
-    leg_x <- 0.03
-    leg_y_start <- 0.94
-    leg_step <- 0.075
-    box_h <- nrow(sl) * leg_step + 0.04
-    grid::grid.rect(
-        x = grid::unit(leg_x, "npc"), y = grid::unit(leg_y_start + 0.02, "npc"),
-        width = grid::unit(box_w, "npc"), height = grid::unit(box_h, "npc"),
-        just = c("left", "top"),
-        gp = grid::gpar(fill = "#FFFFFF", col = "#CBD5E1", lwd = 0.9)
-    )
+    txt_w <- grid::convertWidth(grid::stringWidth(leg_labels), "npc", valueOnly = TRUE) / grid::get.gpar("fontsize")$fontsize
+    leg_fs <- min(8.5, 0.92 / sum(txt_w + 0.075 / 8.5))
+    item_w <- leg_fs * (txt_w + 0.075 / 8.5)
+    leg_x <- 0.53 - sum(item_w) / 2 + c(0, cumsum(item_w)[-length(item_w)]) + 0.01
     for (i in seq_len(nrow(sl))) {
         ci_idx <- ((i - 1L) %% length(cols)) + 1L
-        ly <- leg_y_start - (i - 1L) * leg_step - 0.018
         grid::grid.lines(
-            x = grid::unit(c(leg_x + 0.02, leg_x + 0.08), "npc"),
-            y = grid::unit(c(ly, ly), "npc"),
+            x = grid::unit(leg_x[i] + c(0, 0.042), "npc"), y = grid::unit(c(0.835, 0.835), "npc"),
             gp = grid::gpar(col = cols[ci_idx], lwd = 2.2, lty = ltys[ci_idx])
         )
+        grid::grid.points(
+            x = grid::unit(leg_x[i] + 0.021, "npc"), y = grid::unit(0.835, "npc"), pch = pchs[ci_idx],
+            size = grid::unit(0.10, "inches"), gp = grid::gpar(col = cols[ci_idx], fill = cols[ci_idx])
+        )
         grid::grid.text(
-            label = leg_labels[i],
-            x = grid::unit(leg_x + 0.10, "npc"), y = grid::unit(ly, "npc"),
-            just = c("left", "center"),
-            gp = grid::gpar(col = "#0F172A", fontsize = 8.0)
+            label = leg_labels[i], x = grid::unit(leg_x[i] + 0.050, "npc"), y = grid::unit(0.835, "npc"),
+            just = c("left", "center"), gp = grid::gpar(col = "#0F172A", fontsize = leg_fs)
         )
     }
-
-    grid::popViewport()
 
     se_note_lbl <- if (!is.null(state$se_method) && identical(state$se_method, "bootstrap")) {
         "Bootstrap simple slopes"

@@ -1,4 +1,10 @@
-# pathweave 1.8.4
+# pathweave 1.8.5
+
+- A highlighted box above the results now asks users to check variable types: when a control variable holding numbers is set to Nominal or Ordinal and is therefore split into dummy variables, when a category has fewer than 5 cases, and when a Nominal variable with numeric codes is analysed as a score. A short hint is shown below the Control Variables box.
+- All interactions in the simple slopes table are plotted by default, instead of one. The table note lists the interactions that are not shown.
+- The legend of the simple slopes plot no longer covers the lines.
+
+# 1.8.4
 
 - Rewrote the layout of the path diagram. Items no longer cover factors, R² is written inside each shape, coefficients are placed where they do not overlap, long names wrap instead of being cut, and the image size follows the size of the model.
 
