@@ -44,7 +44,7 @@ For bootstrap intervals, tick **Use Bootstrap CIs (Multi-Core)** under section 1
 
 ## Installation
 
-**From a release.** Download the `.jmo` file for your system and jamovi version from the [latest release](https://github.com/c07411994-star/easySEM/releases/latest). In jamovi choose **Modules (+) → Manage installed → Sideload**, click the upload icon, and select the file. Do not open the file by double-clicking or dragging it into jamovi, because jamovi then treats it as a data file.
+**From a release.** Download the `.jmo` file for your system and jamovi version from the [latest release](https://github.com/c07411994-star/pathweave/releases/latest). In jamovi choose **Modules (+) → Manage installed → Sideload**, click the upload icon, and select the file. Do not open the file by double-clicking or dragging it into jamovi, because jamovi then treats it as a data file.
 
 **From source.** With R and jamovi installed, run in the package folder:
 
@@ -64,4 +64,4 @@ Results reproduce seven published studies as analyzed with PROCESS, Mplus, or la
 
 ## Author and license
 
-Jing-Fu Lin (林敬馥). Released under GPL-3 or later. The code was developed with AI assistance. Please report problems through [GitHub Issues](https://github.com/c07411994-star/easySEM/issues).
+Jing-Fu Lin (林敬馥). Released under GPL-3 or later. The code was developed with AI assistance. Please report problems through [GitHub Issues](https://github.com/c07411994-star/pathweave/issues).

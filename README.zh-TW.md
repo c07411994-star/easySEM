@@ -44,7 +44,7 @@
 ## 安裝方式
 
 ### 方式 A：直接下載打包好的 `.jmo` 側載
-1. 前往 [**GitHub Releases 最新版本下載頁**](https://github.com/c07411994-star/easySEM/releases/latest)。
+1. 前往 [**GitHub Releases 最新版本下載頁**](https://github.com/c07411994-star/pathweave/releases/latest)。
 2. 打開 jamovi → 右上角 `⋮` → `About` 查看版號，並下載對應的 `.jmo` 檔（**不用解壓縮**）：
    - **Windows 64-bit**：`pathweave-win-x64-jamovi2.7.jmo`（jamovi 2.7.x）或 `pathweave-win-x64-jamovi28.jmo`（jamovi 28.x）
    - **macOS Apple Silicon**：若 Release 頁面列有對應版本的 `macos-arm64` 檔即可直接使用；沒有的話請改用下方的方式 B。
@@ -56,7 +56,7 @@
 ```r
 options(timeout = 600)
 zip_file <- tempfile(fileext = ".zip")
-download.file("https://github.com/c07411994-star/easySEM/archive/refs/heads/main.zip", zip_file)
+download.file("https://github.com/c07411994-star/pathweave/archive/refs/heads/main.zip", zip_file)
 out_dir <- file.path(tempdir(), "pathweave_latest")
 unlink(out_dir, recursive = TRUE)
 unzip(zip_file, exdir = out_dir)
