@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use pathweave, please cite it together with lavaan, which estimates the models."
+type: software
+title: "pathweave: Path Analysis & SEM for jamovi"
+authors:
+  - family-names: Lin
+    given-names: Jing-Fu
+license: GPL-3.0-or-later
+url: "https://github.com/c07411994-star/pathweave"
+references:
+  - type: article
+    title: "lavaan: An R Package for Structural Equation Modeling"
+    authors:
+      - family-names: Rosseel
+        given-names: Yves
+    journal: "Journal of Statistical Software"
+    volume: 48
+    issue: 2
+    start: 1
+    end: 36
+    year: 2012
+    doi: 10.18637/jss.v048.i02

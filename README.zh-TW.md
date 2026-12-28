@@ -1,115 +1,86 @@
-# pathweave — jamovi 的路徑分析與結構方程模型
+# pathweave：jamovi 的路徑分析與結構方程模型
 
 [English](README.md)
 
-**pathweave** 是 jamovi 模組，用拖拉方式設定路徑分析、驗證性因素分析與結構方程模型，由 R 套件 `lavaan` 估計。中介、調節與調節中介都不需要寫語法。
+**pathweave** 是 [jamovi](https://www.jamovi.org) 模組，用拖拉變項的方式做路徑分析、驗證性因素分析（CFA）和結構方程模型（SEM），由 R 套件 [lavaan](https://lavaan.ugent.be) 估計。中介、調節和調節式中介都不需要寫語法。
 
-- 更新紀錄：[docs/CHANGELOG.zh-TW.md](docs/CHANGELOG.zh-TW.md)
-- 數值驗證：[docs/VALIDATION.md](docs/VALIDATION.md)
+[更新紀錄](docs/CHANGELOG.zh-TW.md)｜[數值驗證（英文）](docs/VALIDATION.md)
 
----
+## 功能
 
-## 控制變項
+- **路徑分析、CFA、SEM**：可用潛在變項和觀察變項，也支援二階因素。
+- **中介**：依你設定的路徑自動找出間接效果（簡單、平行、序列），可用 bootstrap 信賴區間。
+- **調節**：放入 X、Y、W 即可。觀察變項會先平均數中心化，潛在變項使用雙重平均數中心化的乘積指標。簡單斜率表和圖預設只顯示顯著的交互作用，也可以全部顯示。
+- **調節式中介**：提供調節式中介指標（IMM）；若 W 同時調節前後兩段路徑，則改列條件間接效果。
+- **控制變項**：放進同一個欄位即可，類別變項會自動做虛擬編碼。
+- **測量品質**：Cronbach's α、CR、AVE、Fornell-Larcker、HTMT。
+- **多群組恆等性**：包含次序和二元題項。
+- **診斷**：Mardia 檢定、Mahalanobis 距離、殘差、修正指標。
+- **路徑圖**，以及可選的 APA 格式結果草稿（使用前請核對）。
 
-> **先檢查變項類型**：年齡、照顧量、量表分數等數量請在 jamovi 設為 **Continuous**，性別、部門等類別設為 **Nominal**。jamovi 會把不同值少於 50 個的整數欄位自動設為 Nominal；其中 10 個值以內的控制變項會被拆成虛擬變項，結果可能因此改變。發生時，結果最上方會出現提醒。
+預設只顯示通常需要報告的結果，其他表格可在 **7. Output, Psychometrics & Diagnostics** 開啟。
 
-只要將人口統計或背景變項（如 `Age`、`Edu`、中文類別如 `教育程度`）拖入左側 **`Control Variables (Covariates)`** 欄位，其餘**全部自動完成**：
-- **自動控制路徑**：一鍵將控制變項加入所有內生變項（中介與依變項 `All Endogenous`，預設），或切換為僅控制最終依變項（`Final Outcomes Only`）。
-- **類別變項自動虛擬編碼（Dummy Coding）**：支援 2–10 類之文字／類別變項（含中文名稱與類別），自動以首類為參照組建立 0/1 虛擬變項，並於報表、殘差表、MI 表與路徑圖中顯示易讀標籤（例如 `Edu (Master vs Bachelor)`）。
-- **自動與外生潛在因素共變**：預設開啟 `Allow Controls to Covary with Exogenous Latents`（保留 `lavaan` 的 `fixed.x = TRUE` 特性，不強制常態假設；WLSMV 次序模式會自動省略），且若控制變項與焦點預測／中介／調節變項重複會自動防護跳過並提示。
-- **乾淨的報表與路徑圖**：
-  - 迴歸係數表提供 **`Path Type`** 欄位，依 `Focal → Moderation → Control` 順序排列。
-  - **路徑圖**預設隱藏控制變項箭頭避免雜亂（頁尾標註 `Controls (hidden): ...`），可隨時勾選 **`Show Control Variable Paths in Diagram`** 一鍵展開。
-  - **自動中介追蹤、Hayes IMM 調節中介與 APA 7th 摘要**皆自動將控制變項與核心假設路徑區分開來，摘要會自動補上 *"All structural paths were estimated while controlling for ..."*。
+## 先檢查變項類型
 
----
+年齡、照顧量、量表分數等數量請在 jamovi 設為 **Continuous**，性別、部門等類別設為 **Nominal**。
 
-## 與其他工具的比較
+jamovi 會把不同值少於 50 個的整數欄位自動設為 Nominal。其中 10 個值以內的控制變項會被拆成虛擬變項，結果可能因此改變。發生時，結果最上方會出現提醒。
 
-以下依各模組公開原始碼整理（2026 年 12 月）；各工具持續更新，請以其最新版本為準。
+## 用範例資料試跑
 
-| 功能 | IBM SPSS AMOS | `pathj` | `SEMLj` | `jAMM` / `medmod` | **pathweave** |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 潛在變項 SEM | ✅ | ❌（觀察變項路徑分析） | ✅ | ❌（觀察變項） | ✅ |
-| 間接效果 | ✅ | ✅ 自動 | ✅ 自動 | ✅ 自動 | ✅ 自動，附 Zhao et al. 分類 |
-| 調節中介 | 自訂估計式 | 可加交互項，無 IMM | 可用語法 | ✅ `jAMM` 條件中介與簡單效果（`medmod` 無） | ✅ `X, Y, W` 設定，附 IMM 與條件間接效果 |
-| 潛在交互作用（自動建立配對乘積指標） | 手動建立 | ❌ | 未見專用設定 | ❌ | ✅ |
-| 控制變項專用欄位 | 手動拉箭頭 | 逐條設定 | 逐條設定 | 作為共變量 | ✅ |
-| Mahalanobis `d²`（含 `p1` / `p2`） | ✅ | ❌ | ❌ | ❌ | ✅ |
-| APA 結果草稿 | ❌ | ❌ | ❌ | ❌ | ✅（仍需人工核對） |
-| 多層次／叢集、ESEM、形成性指標 | 有限或無 | ❌ | ✅ | ❌ | ❌ |
+在 jamovi 開啟 **≡ → Open → Data Library → pathweave → Organizational Survey (simulated)**，內含 300 筆模擬資料。
 
-**何時改用其他模組**：需要多層次或叢集資料、ESEM、形成性指標時用 `SEMLj`；只有觀察變項時，單純的中介或調節用 `medmod`、調節中介用 `jAMM` 已足夠。
+1. **Latent Variables**：建立 `Support`（s1–s4）、`Engagement`（e1–e4）、`Performance`（p1–p4）、`Autonomy`（w1–w3）。題項請依此順序放入，因為每個因素的第一題決定量尺。
+2. **Control Variables**：放入 `Age` 和 `Edu`。
+3. **1. Structural Paths**：把 `Support` 拖進 `Engagement` 框，再把 `Support` 和 `Engagement` 拖進 `Performance` 框。
+4. **2. One-Step Moderation**：按 **+ Add Moderation**，設定 X = `Support`、Y = `Engagement`、W = `Autonomy`。
 
----
+預期結果（ML，預設設定）：
 
-## 安裝方式
+| 結果 | 數值 |
+| :--- | :--- |
+| 模型適配 | χ²(169) = 325、CFI = .943、TLI = .929、RMSEA = .055、SRMR = .052 |
+| Support × Autonomy → Engagement | B = 0.264，p < .001 |
+| Support → Engagement → Performance | B = 0.324，95% CI [0.212, 0.436] |
+| 調節式中介指標 | 0.140，95% CI [0.069, 0.211] |
 
-### 方式 A：直接下載打包好的 `.jmo` 側載
-1. 前往 [**GitHub Releases 最新版本下載頁**](https://github.com/c07411994-star/pathweave/releases/latest)。
-2. 打開 jamovi → 右上角 `⋮` → `About` 查看版號，並下載對應的 `.jmo` 檔（**不用解壓縮**）：
-   - **Windows 64-bit**：`pathweave-win-x64-jamovi2.7.jmo`（jamovi 2.7.x）或 `pathweave-win-x64-jamovi28.jmo`（jamovi 28.x）
-   - **macOS Apple Silicon**：若 Release 頁面列有對應版本的 `macos-arm64` 檔即可直接使用；沒有的話請改用下方的方式 B。
-3. 打開 **jamovi** → 右上角 **`+`（模組 Modules）** → **管理已安裝（Manage installed）** → **側載的模組（Sideload）** 分頁 → 按中央的**上傳圖示** → 選擇 `.jmo` 檔。
+題項順序不同時，交互作用的 B 會隨量尺改變，例如 `w3` 放第一個時 B = 0.421；適配度和標準化係數也會有小幅差異。
 
-> 請勿直接雙擊 `.jmo`、把它拖進 jamovi 視窗，或用「檔案 → 開啟」。這樣 jamovi 會把它當成資料檔，並顯示「無法辨識的檔案格式（Unrecognised file format）」。
+要用 bootstrap 信賴區間，請在第 1 區勾選 **Use Bootstrap CIs (Multi-Core)**。
 
-### 方式 B：從 R / RStudio 一行自動下載安裝（macOS 使用者請用此方式；需先安裝 R 與 jamovi）
+## 安裝
+
+1. 在 jamovi 右上角 `⋮` → **About** 查看版本，再到[下載頁](https://github.com/c07411994-star/pathweave/releases/latest)選對應的檔案：
+
+   | 電腦 | jamovi 2.7.x | jamovi 28.x |
+   | :--- | :--- | :--- |
+   | Windows（64 位元） | `pathweave-win-x64-jamovi2.7.jmo` | `pathweave-win-x64-jamovi28.jmo` |
+   | Mac（M 系列晶片） | `pathweave-macos-arm64-jamovi2.7.jmo` | `pathweave-macos-arm64-jamovi28.jmo` |
+
+2. 在 jamovi 按 **模組 (+) → 管理已安裝 → 側載的模組**，按上傳圖示，選擇檔案。
+
+請勿雙擊檔案、拖進 jamovi 視窗，或從「檔案 → 開啟」選取，否則會顯示「無法辨識的檔案格式」。裝好後若看不到圖示，請把視窗拉寬，圖示可能被「模組」按鈕蓋住。
+
+**從原始碼安裝**：目前沒有 Intel Mac 和 Linux 的安裝檔。已安裝 R 和 jamovi 時，可[下載原始碼](https://github.com/c07411994-star/pathweave/archive/refs/heads/main.zip)並解壓縮，在該資料夾執行：
+
 ```r
-options(timeout = 600)
-zip_file <- tempfile(fileext = ".zip")
-download.file("https://github.com/c07411994-star/pathweave/archive/refs/heads/main.zip", zip_file)
-out_dir <- file.path(tempdir(), "pathweave_latest")
-unlink(out_dir, recursive = TRUE)
-unzip(zip_file, exdir = out_dir)
-bm <- list.files(out_dir, pattern = "^build_module\\.R$", recursive = TRUE, full.names = TRUE)[1]
-setwd(dirname(bm))
 source("build_module.R")
 ```
 
----
+## 和其他模組的關係
 
-## 內建範例資料集（`data/amos_demo.csv`）
+`SEMLj` 涵蓋的模型更多，例如多層次 SEM、ESEM 和形成性指標，也提供語法介面。`pathj`、`medmod` 和 `jAMM` 處理觀察變項的路徑、中介和調節模型。pathweave 專注在一種常見情境：問卷研究需要在同一次分析裡處理測量模型、中介、調節和控制變項。
 
-300 筆模擬組織調查資料（18 欄），可直接測試 **4 個潛在因素、一步驟中介、控制變項、調節、調節中介與離群值**：
-- 分組 / 類別調節變項：`Group`（`Branch_A` 150 筆 / `Branch_B` 150 筆）
-- 示範控制變項（Covariates）：
-  - `Age`（連續變項，23–58 歲）
-  - `Edu`（3 類類別變項：`Bachelor` / `Master` / `PhD`）
-- 4 個潛在因素：
-  - `Support`（主管支持）：`s1` ~ `s4`
-  - `Engagement`（工作投入）：`e1` ~ `e4`
-  - `Performance`（工作績效）：`p1` ~ `p4`
-  - `Autonomy`（工作自主性，調節變項）：`w1` ~ `w3`
-- 內建結構關係：
-  - 中介效果：`Support → Engagement → Performance`
-  - 直接調節：`Autonomy` 正向調節 `Support → Performance`
-  - 第一階段調節中介：`Support → Engagement → Performance`（`Support → Engagement` 受 `Autonomy` 調節）
-  - 2 筆離群值：第 43 列、第 218 列（可用於測試 Mahalanobis `d²` 偵測）
+## 驗證
 
----
+結果重現了七份以 PROCESS、Mplus 或 lavaan 分析的已發表研究（69 個數值），也和 semTools、psych 及 OLS 迴歸的獨立計算相符（48 個數值），詳見 [docs/VALIDATION.md](docs/VALIDATION.md)。尚未和 IBM SPSS Amos 比對。
 
-## 快速操作範例
+## 限制
 
-1. 開啟 `data/amos_demo.csv`。
-2. 在 **Latent Variables** 建立 `Support`、`Engagement`、`Performance`、`Autonomy`，拖入對應題項（`s1–s4`、`e1–e4`、`p1–p4`、`w1–w3`）。題項請依此順序放入，因為每個因素的第一題決定量尺；順序不同時，交互作用的 B 會隨量尺改變；若做純觀察變項路徑分析，則直接將欄位拖進 **Observed Variables**。
-3. 展開 **3. Quick Mediation Shortcut (Optional)**，按 **`+ Add Mediation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Performance`（可勾選 **`Use Bootstrap CIs (Multi-Core)`**）。
-4. 把 `Age` 與 `Edu` 拖進 **`Control Variables`** — 系統立刻自動控制 `Engagement` 與 `Performance`（含 `Edu` 自動虛擬編碼及與 `Support` 的共變關係）。
-5. 展開 **2. One-Step Moderation (`X → Y by W`)**，按 **`+ Add Moderation`**，在 3 欄表格拖入 `Support` ｜ `Engagement` ｜ `Autonomy`。
-6. 右側立即輸出：中介效果表（Specific / Total Indirect、`% Mediated`、Zhao et al. 2010 分類）、標示 **`Path Type`**（`Focal` / `Moderation` / `Control`）的迴歸表、三角形排版的路徑圖、Hayes IMM 調節中介與信效度；交互作用顯著時另附 Simple Slopes 表與交互作用圖。APA 7th 草稿等細節可在第 7 區勾選。
+- 不支援多層次模型、調查權重、ESEM 和形成性指標。
+- 使用次序題項（WLSMV）時，不會自動加入潛在與觀察預測變項之間的共變，輸出會顯示提醒。
+- 標準化係數的 bootstrap 信賴區間需要 lavaan 0.7 以上，較舊版本使用常態近似。
 
----
+## 作者、引用與授權
 
-## 執行自動化測試
-
-GitHub Actions CI（[`.github/workflows/r-check.yml`](.github/workflows/r-check.yml)）會於每次 push 自動執行 YAML 語法檢查、靜態一致性檢查、Node.js 前端 `jus: '3.0'` 事件測試、`NAMESPACE` 匯出驗證與完整 `lavaan` + `jmvcore` 整合測試：
-
-```r
-source("tests/test_pathweave.R")
-```
-
----
-
-## 作者
-
-林敬馥（Jing-Fu Lin）
+林敬馥（Jing-Fu Lin）。以 GPL-3 或更新版本授權，程式在 AI 協助下開發。引用時請註明使用的版本，並一併引用 lavaan（Rosseel, 2012）；引用格式可從 GitHub 頁面右側的 **Cite this repository** 取得。問題請回報到 [GitHub Issues](https://github.com/c07411994-star/pathweave/issues)。

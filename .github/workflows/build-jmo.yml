@@ -333,6 +333,12 @@ jobs:
             fi
           } > table.md
           sed -i -e '/@@TABLE@@/{r table.md' -e 'd}' release_notes.md
+          # Changes in this version, taken from the first section of NEWS.md
+          {
+            printf '\n### What is new / 更新內容\n\n'
+            awk '/^# /{n++; next} n==1' NEWS.md | sed '/./,$!d'
+            printf '\n中文說明請見 [更新紀錄](https://github.com/%s/blob/main/docs/CHANGELOG.zh-TW.md)。\n' "$GITHUB_REPOSITORY"
+          } >> release_notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/*.jmo --clobber
             gh release edit "$TAG" --notes-file release_notes.md
